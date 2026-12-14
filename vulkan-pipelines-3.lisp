@@ -1,5 +1,36 @@
 (in-package :krma)
 
+(defun populate-field-fragment-push-constants
+    (pvalues field-data device)
+
+  (let* ((memory-block
+           (field-data-coefficient-memory field-data))
+         (mrb (memory-block-buffer memory-block))
+         (mro (memory-block-offset memory-block)))
+
+    (%vk::with-vkBufferDeviceAddressInfo (p-info)
+      (setf %vk::buffer (h mrb))
+      (setf (mem-ref pvalues :uint64
+                     (load-time-value
+                      (* +field-fragment-shader-address-offset+
+                         (foreign-type-size :uint32))))
+            (+ mro (%vk::vkGetBufferDeviceAddress
+                    (h device) p-info))))
+
+    (setf (mem-aref pvalues :uint32
+                    +field-fragment-shader-polynomial-order-offset+)
+          (field-data-polynomial-order field-data)
+
+          (mem-aref pvalues :float
+                    +field-fragment-shader-minimum-offset+)
+          (clampf (field-data-minimum field-data))
+
+          (mem-aref pvalues :float
+                    +field-fragment-shader-maximum-offset+)
+          (clampf (field-data-maximum field-data))))
+
+  (values))
+
 (defun ubershader-render-draw-list-cmds (pipeline draw-data draw-list dpy device command-buffer scene window view proj x y width height near far releaseme-queue)
   
   (declare (type draw-indexed-pipeline-mixin pipeline))
@@ -98,17 +129,7 @@
 			     (setq mm cmd-model-matrix)
 			     (if group-model-matrix
 				 (setq mm group-model-matrix)
-				 (setq mm *identity-matrix*))
-			     #+NIL
-			     (if group-model-matrix
-				 (setq mm (m* cmd-model-matrix group-model-matrix))
-				 (setq mm (m* cmd-model-matrix)))
-			     #+NIL
-			     (if group-model-matrix
-				 (setq mm (m* group-model-matrix))
 				 (setq mm *identity-matrix*)))
-
-			 ;;(print mm)
 
 			 (copy-matrix-to-foreign mm pvalues)
 			   
@@ -149,7 +170,10 @@
 					    (vkCmdSetLineWidth command-buffer-handle *default-line-thickness*))))))
 			       ((typep cmd 'text-draw-indexed-cmd)
 				(setf (mem-aref pvalues :uint32 +uber-vertex-shader-primitive-type-offset+) 3))
-				  
+			       
+			       ((typep cmd 'field-draw-indexed-cmd)
+				(setf (mem-aref pvalues :uint32 +uber-vertex-shader-primitive-type-offset+) 4))
+			       
 			       (t (setf (mem-aref pvalues :uint32 +uber-vertex-shader-primitive-type-offset+) 2)))
 
 			 (let ((cmd-instance-array (cmd-instance-array cmd)))
@@ -178,6 +202,13 @@
 
 
 		     (with-foreign-object (pvalues2 :float +fragment-shader-pc-size+)
+		       
+		       (when (typep cmd 'field-draw-indexed-cmd)
+			 (populate-field-fragment-push-constants
+			  pvalues2
+			  (field-cmd-field-data cmd)
+			  (default-logical-device dpy)))
+		       
 		       (when (typep cmd 'text-draw-indexed-cmd)
 			 (let ((font (or (text-cmd-font cmd) pipeline-default-font)))
 			   (when font
@@ -238,7 +269,7 @@
 	  
       t)))
 
-(defun ubershader-render-draw-list (pipeline draw-data draw-list dpy device command-buffer scene window view proj x y width height near far releaseme-queue)
+(defun ubershader-render-draw-list (pipeline draw-data draw-list dpy device command-buffer scene window view proj x y width height near far releaseme-queue maybe-field-data)
   
   (declare (type draw-indexed-pipeline-mixin))
   (declare (type draw-list-mixin draw-list))
@@ -354,6 +385,9 @@
 
 		((draw-list-font draw-list)
 		 (setf (mem-aref pvalues :uint32 +uber-vertex-shader-primitive-type-offset+) 3))
+
+		(maybe-field-data
+		 (setf (mem-aref pvalues :uint32 +uber-vertex-shader-primitive-type-offset+) 4))
 		
 		(t (setf (mem-aref pvalues :uint32 +uber-vertex-shader-primitive-type-offset+) 2)))
 
@@ -370,6 +404,13 @@
 
           
 	  (with-foreign-object (pvalues2 :float +fragment-shader-pc-size+)
+
+	    (when maybe-field-data
+	      (populate-field-fragment-push-constants
+	       pvalues2
+	       maybe-field-data
+	       (default-logical-device dpy)))
+	    
 	    (let ((font (draw-list-font draw-list)))
 	      (when font
 		(let ((px-range (font-px-range font)))
@@ -423,6 +464,28 @@
 				    (viewport-width viewport) (viewport-height viewport) near far releaseme-queue))
 
 (defmethod render-draw-list ((pipeline draw-indexed-pipeline-mixin) draw-data draw-list dpy device command-buffer scene window view proj viewport near far releaseme-queue)
-  (ubershader-render-draw-list pipeline draw-data draw-list dpy device command-buffer scene window view proj
-			       (viewport-x viewport) (viewport-y viewport)
-			       (viewport-width viewport) (viewport-height viewport) near far releaseme-queue))
+  (ubershader-render-draw-list
+   pipeline draw-data draw-list dpy device command-buffer
+   scene window view proj
+   (viewport-x viewport) (viewport-y viewport)
+   (viewport-width viewport) (viewport-height viewport)
+   near far
+   releaseme-queue
+   nil))
+
+(defmethod render-draw-list ((pipeline field-pipeline-mixin)
+			     draw-data
+			     (draw-list field-draw-list-mixin)
+			     dpy device command-buffer scene window view proj
+			     viewport near far releaseme-queue)
+
+  (ubershader-render-draw-list
+   pipeline draw-data draw-list dpy device command-buffer
+   scene window view proj
+   (viewport-x viewport)
+   (viewport-y viewport)
+   (viewport-width viewport)
+   (viewport-height viewport)
+   near far
+   releaseme-queue
+   (draw-list-field-data draw-list)))

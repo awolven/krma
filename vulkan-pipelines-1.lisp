@@ -17,7 +17,12 @@
 (defconstant +lighting-fragment-shader-unused-offset+ (1+ +lighting-fragment-shader-shininess-offset+))
 (defconstant +fragment-shader-select-box-min-offset+ (1+ +lighting-fragment-shader-unused-offset+))
 (defconstant +fragment-shader-select-box-max-offset+ (+ +fragment-shader-select-box-min-offset+ 2))
-							
+
+(defconstant +field-fragment-shader-polynomial-order-offset+ 1)
+(defconstant +field-fragment-shader-address-offset+ 2)
+(defconstant +field-fragment-shader-minimum-offset+ 4)
+(defconstant +field-fragment-shader-maximum-offset+ 5)
+
 (defconstant +fragment-shader-pc-size+ (+ +fragment-shader-select-box-max-offset+ 2))
 
 (defcstruct %vk::vkBufferDeviceAddressInfo
