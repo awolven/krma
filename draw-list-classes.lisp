@@ -99,3 +99,13 @@
 (defclass 3d-vertex-with-normal-draw-list (3d-vertex-with-normal-draw-list-mixin)
   ()
   (:documentation "A concrete class based on 3d-vertex-with-normal-draw-list-mixin."))
+
+(defclass field-draw-list-mixin ()
+  ((field-data
+    :initarg :field-data
+    :accessor draw-list-field-data)))
+
+(defclass field-3d-vertex-draw-list
+    (field-draw-list-mixin
+     3d-vertex-draw-list)
+  ())

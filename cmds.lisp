@@ -54,6 +54,43 @@
 				 (point-size nil) (line-thickness nil) (material nil) (elevation 0) (instance-array nil))))
   (font))
 
+
+(defclass field-data ()
+  ((coefficient-memory
+    :initarg :coefficient-memory
+    :initform nil
+    :accessor field-data-coefficient-memory)
+   (polynomial-order
+    :initarg :polynomial-order
+    :accessor field-data-polynomial-order)
+   (minimum
+    :initarg :minimum
+    :initform 0.0f0
+    :accessor field-data-minimum)
+   (maximum
+    :initarg :maximum
+    :initform 1.0f0
+    :accessor field-data-maximum)))
+
+(defstruct (field-draw-indexed-cmd
+            (:include standard-draw-indexed-cmd)
+            (:conc-name "FIELD-CMD-")
+            (:constructor make-field-draw-indexed-cmd
+                (field-data
+                 draw-list first-idx elem-count vtx-offset
+                 &optional
+                   (group nil)
+                   (model-mtx nil)
+                   (color-override nil)
+                   (texture *white-texture*)
+                   (point-size nil)
+                   (line-thickness nil)
+                   (material nil)
+                   (elevation 0)
+                   (instance-array nil))))
+  (field-data nil :type field-data))
+
+;; this is probably deprecated. check.
 (defun %reinstance-cmd-1 (cmd new-draw-list first-idx elem-count vtx-offset
 			  &key
 			    (group (cmd-group cmd))

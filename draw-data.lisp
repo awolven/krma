@@ -110,6 +110,12 @@
   ;; key is (group texture) for rm and just texture for im
   (3d-triangle-list-with-normals-draw-list-table (make-hash-table :test #'equal))
 
+  ;; key is (group texture field-data)
+  (2d-field-triangle-list-draw-list-table (make-hash-table :test #'equal))
+
+  ;; key is (group texture field-data)
+  (3d-field-triangle-list-draw-list-table (make-hash-table :test #'equal))
+
   ;; even in immediate mode, strips must use cmds
   (2d-line-strip-draw-list (make-instance '3d-vertex-draw-list))
   (2d-triangle-strip-draw-list (make-instance '3d-vertex-draw-list))
