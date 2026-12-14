@@ -224,7 +224,7 @@
 
 
 (defmethod fragment-shader-pathname ((pipeline texture-pipeline-mixin))
-  (submodule-file "krma-shader-bin/texture.frag.spv"))
+  (submodule-file "krma-shader-bin/textures+fields.frag.spv"))
 
 (defmethod pipeline-min-sample-shading ((pipeline texture-pipeline-mixin))
   0.0f0)
