@@ -5,21 +5,57 @@
     (declaim (optimize (safety 3) (debug 3)))))
 
 (defclass pipeline-store-mixin ()
-  ((2d-point-list-pipeline :accessor pipeline-store-2d-point-list-pipeline)
-   (2d-line-list-pipeline :accessor pipeline-store-2d-line-list-pipeline)
-   (2d-line-strip-pipeline :accessor pipeline-store-2d-line-strip-pipeline)
-   (2d-triangle-list-pipeline :accessor pipeline-store-2d-triangle-list-pipeline)
-   (2d-triangle-strip-pipeline :accessor pipeline-store-2d-triangle-strip-pipeline)
-   (2d-instanced-line-pipeline :accessor pipeline-store-2d-instanced-line-pipeline)
-   (foreground-3d-instanced-line-pipeline :accessor pipeline-store-foreground-3d-instanced-line-pipeline)
-   (3d-point-list-pipeline :accessor pipeline-store-3d-point-list-pipeline)
-   (3d-line-list-pipeline :accessor pipeline-store-3d-line-list-pipeline)
-   (3d-line-strip-pipeline :accessor pipeline-store-3d-line-strip-pipeline)
-   (3d-triangle-list-pipeline :accessor pipeline-store-3d-triangle-list-pipeline)
-   (3d-instanced-tube-pipeline :accessor pipeline-store-3d-instanced-tube-pipeline)
-   (3d-triangle-list-with-normals-pipeline :accessor pipeline-store-3d-triangle-list-with-normals-pipeline)
-   (3d-triangle-strip-pipeline :accessor pipeline-store-3d-triangle-strip-pipeline)
-   (3d-triangle-strip-with-normals-pipeline :accessor pipeline-store-3d-triangle-strip-with-normals-pipeline))
+  ((2d-point-list-pipeline
+    :accessor pipeline-store-2d-point-list-pipeline)
+   
+   (2d-line-list-pipeline
+    :accessor pipeline-store-2d-line-list-pipeline)
+   
+   (2d-line-strip-pipeline
+    :accessor pipeline-store-2d-line-strip-pipeline)
+   
+   (2d-triangle-list-pipeline
+    :accessor pipeline-store-2d-triangle-list-pipeline)
+   
+   (2d-triangle-strip-pipeline
+    :accessor pipeline-store-2d-triangle-strip-pipeline)
+   
+   (2d-instanced-line-pipeline
+    :accessor pipeline-store-2d-instanced-line-pipeline)
+   
+   (foreground-3d-instanced-line-pipeline
+    :accessor pipeline-store-foreground-3d-instanced-line-pipeline)
+   
+   (3d-point-list-pipeline
+    :accessor pipeline-store-3d-point-list-pipeline)
+   
+   (3d-line-list-pipeline
+    :accessor pipeline-store-3d-line-list-pipeline)
+   
+   (3d-line-strip-pipeline
+    :accessor pipeline-store-3d-line-strip-pipeline)
+   
+   (3d-triangle-list-pipeline
+    :accessor pipeline-store-3d-triangle-list-pipeline)
+   
+   (3d-instanced-tube-pipeline
+    :accessor pipeline-store-3d-instanced-tube-pipeline)
+   
+   (3d-triangle-list-with-normals-pipeline
+    :accessor pipeline-store-3d-triangle-list-with-normals-pipeline)
+   
+   (3d-triangle-strip-pipeline
+    :accessor pipeline-store-3d-triangle-strip-pipeline)
+   
+   (3d-triangle-strip-with-normals-pipeline
+    :accessor pipeline-store-3d-triangle-strip-with-normals-pipeline)
+   
+   (2d-field-triangle-list-pipeline
+    :accessor pipeline-store-2d-field-triangle-list-pipeline)
+   
+   (3d-field-triangle-list-pipeline
+    :accessor pipeline-store-3d-field-triangle-list-pipeline))
+  
   (:documentation "Abstract superclass of a krma pipeline store. Define your own concrete type with new pipelines based on this mixin.  Pipeline store is used with pipeline combination generic functions to pair pipelines with draw lists to render in generic function `render-scene."))
 
 (defclass standard-pipeline-store (pipeline-store-mixin)
@@ -45,7 +81,9 @@
                #+NOMORE msdf-text-pipeline
                2d-triangle-strip-pipeline
 	       2d-instanced-line-pipeline
-	       foreground-3d-instanced-line-pipeline)
+	       foreground-3d-instanced-line-pipeline
+	       2d-field-triangle-list-pipeline
+	       3d-field-triangle-list-pipeline)
       instance
 
     (setf 2d-point-list-pipeline
@@ -142,6 +180,18 @@
 	  (make-instance '3d-triangle-strip-with-normals-pipeline
 			 :dpy dpy
 			 :name :3d-triangle-strip-with-normals-pipeline
+			 :subpass 0)
+
+	  2d-field-triangle-list-pipeline
+	  (make-instance '2d-field-triangle-list-pipeline
+			 :dpy dpy
+			 :name :2d-field-triangle-list-pipeline
+			 :subpass 1)
+
+	  3d-field-triangle-list-pipeline
+	  (make-instance '3d-field-triangle-list-pipeline
+			 :dpy dpy
+			 :name :3d-field-triangle-list-pipeline
 			 :subpass 0)))
   (values))
 

@@ -103,7 +103,13 @@
 				   (make-instance '3d-triangle-list-with-normals-pipeline
 						  :dpy display
 						  :name :3d-triangle-list-with-normals-pipeline
-						  :subpass 0)))))
+						  :subpass 0))))
+	(field-pipeline (or (pipeline-store-3d-field-triangle-list-pipeline pipeline-store)
+			    (setf (pipeline-store-3d-field-triangle-list-pipeline pipeline-store)
+				  (make-instance '3d-field-triangle-list-pipeline
+						 :dpy display
+						 :name :3d-field-triangle-list-pipeline
+						 :subpass 0)))))
 
     (maphash #'(lambda (k v)
 		 (declare (ignore k))
@@ -122,6 +128,12 @@
 		 (push v res)
 		 (push triangle-pipeline res))
 	     (draw-data-3d-triangle-list-draw-list-table draw-data))
+
+    (maphash #'(lambda (k v)
+		 (declare (ignore k))
+		 (push v res)
+		 (push field-pipeline res))
+	     (draw-data-3d-field-triangle-list-draw-list-table draw-data))
 
     (maphash #'(lambda (k v)
 		 (declare (ignore k))
@@ -192,11 +204,7 @@
 				 :name :2d-point-list-pipeline
 				 :subpass 1)))
 	(rm-draw-data-2d-point-list-draw-list draw-data)
-
-	
-
-	#+NOMORE(pipeline-store-msdf-text-pipeline pipeline-store)
-	#+NOMORE(draw-data-2d-triangle-list-draw-list-for-text draw-data)))
+	))
 
 
 (defmethod 2d-draw-list-oriented-combinations ((pipeline-store pipeline-store-mixin)
@@ -226,8 +234,12 @@
 						    :dpy display
 						    :name :2d-triangle-list-pipeline
 						    :subpass 1))))
-	#+NOMORE
-	(text-pipeline (pipeline-store-msdf-text-pipeline pipeline-store)))
+	(field-pipeline (or (pipeline-store-2d-field-triangle-list-pipeline pipeline-store)
+			    (setf (pipeline-store-2d-field-triangle-list-pipeline pipeline-store)
+				  (make-instance '2d-field-triangle-list-pipeline
+						 :dpy display
+						 :name :2d-field-triangle-list-pipeline
+						 :subpass 1)))))
 
     ;; 2d is currently using depth testing, so order does not matter
     ;; but for in case the depth testing is turned off, the order of
@@ -238,12 +250,6 @@
     ;; the first pushed is the last thing drawn in render operations
 
     ;; note that there are no triangle strips for draw-list oriented renders
-
-    #+NOMORE(maphash #'(lambda (k v)
-		 (declare (ignore k))
-		 (push v res)
-		 (push text-pipeline res))
-	     (draw-data-2d-triangle-list-draw-list-for-text-table draw-data))
 
     (maphash #'(lambda (k v)
 		 (declare (ignore k))
@@ -261,7 +267,13 @@
 		 (declare (ignore k))
 		 (push v res)
 		 (push triangle-pipeline res))
-	     (draw-data-2d-triangle-list-draw-list-table draw-data))    
+	     (draw-data-2d-triangle-list-draw-list-table draw-data))
+
+    (maphash #'(lambda (k v)
+		 (declare (ignore k))
+		 (push v res)
+		 (push field-pipeline res))
+	     (draw-data-2d-field-triangle-list-draw-list-table draw-data))
     
     res))
 
@@ -372,7 +384,13 @@
 				   (make-instance '3d-triangle-list-with-normals-pipeline
 						  :dpy display
 						  :name :3d-triangle-list-with-normals-pipeline
-						  :subpass 0)))))
+						  :subpass 0))))
+	(field-pipeline (or (pipeline-store-3d-field-triangle-list-pipeline pipeline-store)
+			    (setf (pipeline-store-3d-field-triangle-list-pipeline pipeline-store)
+				  (make-instance '3d-field-triangle-list-pipeline
+						 :dpy display
+						 :name :3d-field-triangle-list-pipeline
+						 :subpass 0)))))
 
 
     (maphash #'(lambda (k v)
@@ -395,7 +413,12 @@
 		 (push triangle-pipeline res))
 	     (draw-data-3d-triangle-list-draw-list-table draw-data))
 
-
+    (maphash #'(lambda (k v)
+		 (declare (ignore k))
+		 (push v res)
+		 (push field-pipeline res))
+             (draw-data-3d-field-triangle-list-draw-list-table draw-data))
+    
     (maphash #'(lambda (k v)
 		 (declare (ignore k))
 		 (push v res)
@@ -429,20 +452,11 @@
 				     (make-instance '2d-triangle-list-pipeline
 						    :dpy display
 						    :name :2d-triangle-list-pipeline
-						    :subpass 1))))
-	#+NOMORE
-	(text-pipeline (pipeline-store-msdf-text-pipeline pipeline-store)))
+						    :subpass 1)))))
 
     ;; 2d has no depth buffer
     ;; so the first thing displayed is covered by later things displayed
     ;; the first thing pushed is the last thing displayed
-
-    #+NOMORE
-    (maphash #'(lambda (k v)
-		 (declare (ignore k))
-		 (push v res)
-		 (push text-pipeline res))
-	     (draw-data-2d-triangle-list-draw-list-for-text-table draw-data))
 
     (maphash #'(lambda (k v)
 		 (declare (ignore k))
@@ -518,15 +532,12 @@
 						    :dpy display
 						    :name :2d-triangle-list-pipeline
 						    :subpass 1))))
-	#+NOMORE
-	(text-pipeline (pipeline-store-msdf-text-pipeline pipeline-store)))
-
-    #+NOMORE
-    (maphash #'(lambda (k v)
-		 (declare (ignore k))
-		 (push v res)
-		 (push text-pipeline res))
-	     (draw-data-2d-triangle-list-draw-list-for-text-table draw-data))
+	(field-pipeline (or (pipeline-store-2d-field-triangle-list-pipeline pipeline-store)
+			    (setf (pipeline-store-2d-field-triangle-list-pipeline pipeline-store)
+				  (make-instance '2d-field-triangle-list-pipeline
+						 :dpy display
+						 :name :2d-field-triangle-list-pipeline
+						 :subpass 1)))))
 
     (maphash #'(lambda (k v)
 		 (declare (ignore k))
@@ -545,4 +556,10 @@
 		 (push v res)
 		 (push triangle-pipeline res))
 	     (draw-data-2d-triangle-list-draw-list-table draw-data))
+
+    (maphash #'(lambda (k v)
+		 (declare (ignore k))
+		 (push v res)
+		 (push field-pipeline res))
+	     (draw-data-2d-field-triangle-list-draw-list-table draw-data))
     res))

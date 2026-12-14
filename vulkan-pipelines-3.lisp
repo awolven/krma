@@ -404,12 +404,6 @@
 
           
 	  (with-foreign-object (pvalues2 :float +fragment-shader-pc-size+)
-
-	    (when maybe-field-data
-	      (populate-field-fragment-push-constants
-	       pvalues2
-	       maybe-field-data
-	       (default-logical-device dpy)))
 	    
 	    (let ((font (draw-list-font draw-list)))
 	      (when font
@@ -422,6 +416,12 @@
 		  (mem-aref pvalues2 :float (1+ +fragment-shader-select-box-min-offset+)) (clampf (krma-select-box-y0 window))
 		  (mem-aref pvalues2 :float +fragment-shader-select-box-max-offset+) (clampf (krma-select-box-x1 window))
 		  (mem-aref pvalues2 :float (1+ +fragment-shader-select-box-max-offset+)) (clampf (krma-select-box-y1 window)))
+
+	    (when maybe-field-data
+	      (populate-field-fragment-push-constants
+	       pvalues2
+	       maybe-field-data
+	       (default-logical-device dpy)))
 	    
 
 	    (when (typep pipeline '3d-texture-with-normals-pipeline-mixin)
