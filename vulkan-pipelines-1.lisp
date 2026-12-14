@@ -174,3 +174,14 @@
   ())
 
 
+(defclass field-pipeline-mixin () ())
+
+(defclass 2d-field-triangle-list-pipeline
+    (field-pipeline-mixin
+     2d-triangle-list-pipeline)
+  ())
+
+(defclass 3d-field-triangle-list-pipeline
+    (field-pipeline-mixin
+     3d-triangle-list-pipeline)
+  ())
