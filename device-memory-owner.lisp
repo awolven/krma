@@ -69,7 +69,7 @@
     state))
 
 (defun ensure-device-memory-owner-memory (dpy self)
-  (let ((state (ensure-device-memory-reclamation-state dpy self))
+  (let ((state (ensure-device-memory-owner-reclamation-state dpy self))
         (array (device-memory-owner-array self)))
 
     (unless (and (eq array (device-memory-owner-uploaded-array self))
