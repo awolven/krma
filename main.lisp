@@ -451,12 +451,14 @@
 
   (let* ((current-frame-cons (current-frame-cons dpy))
 	 (current-draw-data-cons (current-draw-data-cons dpy))
-	 (current-frame (car current-frame-cons))
+	 (current-frame (mod (car current-frame-cons) frame-count))
 	 (current-draw-data (car current-draw-data-cons))
 	 (device (default-logical-device dpy)))
 
     (verify-frame-resource-count dpy frame-count)
     (ensure-frame-release-queues dpy device frame-count)
+
+    (setf (car current-frame-cons) current-frame)
     
     (do ((window (clui::display-window-list-head dpy) (clui::window-next window)))
 	((null window))
@@ -707,13 +709,26 @@
   (values))
 
 
-(defun defer-release-memory (dpy memory-block)
-  (lparallel.queue:push-queue
-   #'(lambda ()
-       (release-memory memory-block))
-   (pending-release-queue dpy))
+(defun defer-release-memory-1 (state memory-block)
+  (when memory-block
+    (bt:with-lock-held ((reclamation-state-lock state))
+      (unless (reclamation-state-closed? state)
+        (lparallel.queue:push-queue
+         #'(lambda ()
+             (release-memory memory-block))
+         (reclamation-state-pending-release-queue state)))))
   (values))
 
+
+(defun defer-release-memory (dpy memory-block)
+  (defer-release-memory-1
+   (display-reclamation-state dpy)
+   memory-block))
+
+(defun close-reclamation-state (state)
+  (bt:with-lock-held ((reclamation-state-lock state))
+    (setf (reclamation-state-closed? state) t))
+  (values))
 
 (defun ensure-frame-release-queues (dpy device frame-count)
   (let ((queues (frame-release-queues dpy)))
@@ -767,4 +782,13 @@
   (loop for queue across (releaseme-queues dpy)
         do (drain-release-queue queue))
 
+  (values))
+
+(defun register-deferred-memory-finalizer (object memory-cell state)
+  (sb-ext:finalize
+   object
+   #'(lambda ()
+       (let ((memory-block (car memory-cell)))
+         (setf (car memory-cell) nil)
+         (defer-release-memory-1 state memory-block))))
   (values))

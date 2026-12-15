@@ -375,6 +375,11 @@
 (defmethod frame-manager-default-font ((self krma-frame-manager-mixin))
   (default-system-font (clui::window-display (main-window self))))
 
+(defstruct reclamation-state
+  (lock (bt:make-lock))
+  (closed? nil)
+  (pending-release-queue (lparallel.queue:make-queue)))
+
 (defclass krma-enabled-display-mixin (vk:vulkan-enabled-display-mixin)
   ((pipeline-store
     :accessor krma-pipeline-store)
@@ -392,9 +397,9 @@
 	       2
 	       :initial-contents (list (lparallel.queue:make-queue)
 				       (lparallel.queue:make-queue))))
-   (pending-release-queue
-    :accessor pending-release-queue
-    :initform (lparallel.queue:make-queue))
+   (reclamation-state
+    :accessor display-reclamation-state
+    :initform (make-reclamation-state))
    
    (frame-release-queues
     :accessor frame-release-queues
@@ -490,6 +495,10 @@
   
   (:default-initargs :enable-fragment-stores-and-atomics t))
 
+(defun pending-release-queue (dpy)
+  (reclamation-state-pending-release-queue
+   (display-reclamation-state dpy)))
+
 (defmethod clui::initialize-helper-window ((display krma::krma-enabled-display-mixin) helper-window)
   (setf (vk::render-surface helper-window)
 	(clui::create-native-window-surface display
@@ -501,9 +510,16 @@
 (defmethod shutdown-run-loop
     ((dpy krma-enabled-display-mixin))
   (stop-compactor-thread dpy)
+
+  (close-reclamation-state
+   (display-reclamation-state dpy))
+
   (device-wait-idle (default-logical-device dpy))
+
   (drain-all-release-queues dpy)
+
   (vk::shutdown-display dpy)
+
   (values))
 
 (defun force-shader-reload-1 (pipeline-store)
