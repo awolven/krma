@@ -517,7 +517,10 @@
 	   #:field-data-polynomial-order
 	   #:field-data-minimum
 	   #:field-data-maximum
-	   #:update-field-data-coefficients
+
+	   #:device-memory-owner-mixin
+	   #:device-memory-owner-array
+	   #:invalidate-device-memory-owner-array
 
 	   #:vertex-uniform-buffer
 	   #:create-uniform-buffer

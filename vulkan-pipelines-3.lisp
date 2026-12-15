@@ -4,7 +4,7 @@
     (pvalues field-data device)
 
   (let* ((memory-block
-           (field-data-coefficient-memory field-data))
+           (device-memory field-data))
          (mrb (memory-block-buffer memory-block))
          (mro (memory-block-offset memory-block)))
 
@@ -179,11 +179,10 @@
 			 (let ((cmd-instance-array (cmd-instance-array cmd)))
 			   (if (and cmd-instance-array
 				    (not (zerop (foreign-array-fill-pointer
-						 (instance-list-array cmd-instance-array)))))
+						 (device-memory-owner-array cmd-instance-array)))))
 			       (progn
-				 (initialize-instance-list-buffer device cmd-instance-array)
-				 ;;(print (foreign-array-bytes (instance-list-array cmd-instance-array)))
-				 (let* ((memory-block (instance-list-memory cmd-instance-array))
+				 (ensure-device-memory-owner-memory dpy cmd-instance-array)
+				 (let* ((memory-block (device-memory cmd-instance-array))
 					(mrb (memory-block-buffer memory-block))
 					(mro (memory-block-offset memory-block)))
 				   (%vk::with-vkBufferDeviceAddressInfo (p-info)
@@ -213,7 +212,7 @@
 
 		       (when (typep cmd 'field-draw-indexed-cmd)
 			 (let ((field-data (field-cmd-field-data cmd)))
-			   (maybe-initialize-field-data-buffer dpy field-data)
+			   (ensure-device-memory-owner-memory dpy field-data)
 
 			   (populate-field-fragment-push-constants
 			    pvalues2
@@ -421,7 +420,7 @@
 		  (mem-aref pvalues2 :float (1+ +fragment-shader-select-box-max-offset+)) (clampf (krma-select-box-y1 window)))
 
 	    (when maybe-field-data
-	      (maybe-initialize-field-data-buffer dpy maybe-field-data)
+	      (ensure-device-memory-owner-memory dpy maybe-field-data)
 
 	      (populate-field-fragment-push-constants
 	       pvalues2

@@ -429,7 +429,7 @@
     (draw-data handle ub32-oid atom-group model-mtx bool-closed? sf-line-thickness sf-elevation seq-vertices)
   (declare (type retained-mode-draw-data draw-data))
   (let* ((list (make-instance '2d-polyline-instance-list))
-	 (instance-array (instance-list-array list)))
+	 (instance-array (device-memory-owner-array list)))
     (handler-case 
 	(etypecase seq-vertices
 	  (list
@@ -480,7 +480,7 @@
   (declare (type retained-mode-draw-data draw-data))
 
   (let* ((list (make-instance '3d-polyline-instance-list))
-	 (instance-array (instance-list-array list)))
+	 (instance-array (device-memory-owner-array list)))
     (handler-case 
 	(etypecase seq-vertices
 	  (list
@@ -530,7 +530,7 @@
   (declare (type immediate-mode-draw-data draw-data))
   
   (let* ((list (make-instance '3d-polyline-instance-list))
-	 (instance-array (instance-list-array list)))
+	 (instance-array (device-memory-owner-array list)))
 ;;    (sb-ext:finalize 
     (handler-case 
 	(etypecase seq-vertices

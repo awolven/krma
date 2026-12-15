@@ -1214,7 +1214,7 @@
     :polynomial-order 2
     :minimum 0.0f0
     :maximum 1.0f0
-    :coefficient-array
+    :array
     (make-array 6
                 :element-type 'single-float
                 :initial-contents

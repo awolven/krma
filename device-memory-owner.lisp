@@ -2,7 +2,7 @@
 
 (defclass device-memory-owner-mixin ()
   ((array
-    :initarg :device-memory-owner-array
+    :initarg :array
     :accessor device-memory-owner-array)
 
    (uploaded-array
@@ -51,17 +51,17 @@
 
     (car memory-cell)))
 
-(defun ensure-device-memory-reclamation-state (dpy self)
+(defun ensure-device-memory-owner-reclamation-state (dpy self)
   (let ((state (display-reclamation-state dpy))
-        (old-state (device-memory-reclamation-state self)))
+        (old-state (device-memory-owner-reclamation-state self)))
 
     (cond
       ((null old-state)
        (register-deferred-memory-finalizer
         self
-        (device-memory-cell self)
+        (device-memory-owner-cell self)
         state)
-       (setf (device-memory-reclamation-state self) state))
+       (setf (device-memory-owner-reclamation-state self) state))
 
       ((not (eq old-state state))
        (error "~S belongs to a different reclamation state." self)))
