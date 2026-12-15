@@ -1,5 +1,15 @@
 (in-package :krma)
 
+(defmethod field-data-coefficient-memory
+    ((field-data field-data))
+  (car (field-data-coefficient-memory-cell field-data)))
+
+
+(defmethod (setf field-data-coefficient-memory)
+    (memory-block (field-data field-data))
+  (setf (car (field-data-coefficient-memory-cell field-data))
+        memory-block))
+
 (defun update-field-data-coefficients (field-data new-coefficients)
   (setf (field-data-coefficient-array field-data)
 	new-coefficients)
@@ -66,11 +76,28 @@
 
   (values))
 
-(defun maybe-initialize-field-data-buffer
-    (device field-data releaseme-queue)
+(defun ensure-field-data-reclamation-state (dpy field-data)
+  (let ((state (display-reclamation-state dpy))
+        (old-state (field-data-reclamation-state field-data)))
 
-  (let ((coefficients
-          (field-data-coefficient-array field-data)))
+    (cond
+      ((null old-state)
+       (register-deferred-memory-finalizer
+        field-data
+        (field-data-coefficient-memory-cell field-data)
+        state)
+       (setf (field-data-reclamation-state field-data) state))
+
+      ((not (eq old-state state))
+       (error "FIELD-DATA belongs to a different reclamation state.")))
+
+    state))
+
+(defun maybe-initialize-field-data-buffer (dpy field-data)
+
+  (let ((device (default-logical-device dpy))
+        (state (ensure-field-data-reclamation-state dpy field-data))
+        (coefficients (field-data-coefficient-array field-data)))
 
     (unless (and
              (eq coefficients
@@ -110,10 +137,7 @@
             (release-memory new-memory)))
 
         (when old-memory
-          (lparallel.queue:push-queue
-           #'(lambda ()
-               (release-memory old-memory))
-           releaseme-queue)))))
+          (defer-release-memory-1 state old-memory)))))
 
   (values))
 

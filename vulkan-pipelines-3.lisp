@@ -213,8 +213,7 @@
 
 		       (when (typep cmd 'field-draw-indexed-cmd)
 			 (let ((field-data (field-cmd-field-data cmd)))
-			   (maybe-initialize-field-data-buffer
-			    device field-data releaseme-queue)
+			   (maybe-initialize-field-data-buffer dpy field-data)
 
 			   (populate-field-fragment-push-constants
 			    pvalues2
@@ -422,8 +421,7 @@
 		  (mem-aref pvalues2 :float (1+ +fragment-shader-select-box-max-offset+)) (clampf (krma-select-box-y1 window)))
 
 	    (when maybe-field-data
-	      (maybe-initialize-field-data-buffer
-	       device maybe-field-data releaseme-queue)
+	      (maybe-initialize-field-data-buffer dpy maybe-field-data)
 
 	      (populate-field-fragment-push-constants
 	       pvalues2

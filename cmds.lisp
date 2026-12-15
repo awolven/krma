@@ -63,10 +63,13 @@
     :initform nil
     :accessor field-data-uploaded-coefficient-array)
 
-   (coefficient-memory
-    :initarg :coefficient-memory
+   (coefficient-memory-cell
+    :initform (list nil)
+    :accessor field-data-coefficient-memory-cell)
+
+   (reclamation-state
     :initform nil
-    :accessor field-data-coefficient-memory)
+    :accessor field-data-reclamation-state)
 
    (coefficient-size-aligned
     :initform 0
