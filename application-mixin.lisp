@@ -109,12 +109,6 @@
 			 :dpy dpy
 			 :name :2d-triangle-list-pipeline
 			 :subpass 1)
-
-	  #+NOMORE #+NOMORE
-	  msdf-text-pipeline
-	  (make-instance 'msdf-text-pipeline
-			 :dpy dpy
-			 :name :msdf-text-pipeline)
 	  
           2d-triangle-strip-pipeline
 	  (make-instance '2d-triangle-strip-pipeline
@@ -382,39 +376,118 @@
   (default-system-font (clui::window-display (main-window self))))
 
 (defclass krma-enabled-display-mixin (vk:vulkan-enabled-display-mixin)
-  ((pipeline-store :accessor krma-pipeline-store)
-   (texture-sampler :accessor krma-texture-sampler)
-   (frame-managers :accessor display-frame-managers :initform nil)
-   (releaseme-queues :accessor releaseme-queues
-		     :initform (make-array
-				2
-				:initial-contents (list (lparallel.queue:make-queue)
-							(lparallel.queue:make-queue))))
-   (compactor-thread :initform nil :accessor compactor-thread)
-   (current-frame-cons :initform (list 0) :accessor current-frame-cons)
-   (current-draw-data-cons :initform (list 0) :accessor current-draw-data-cons)
-   (retained-mode-handle-count-cons :initform (list -1) :accessor retained-mode-handle-count-cons)
-   (immediate-mode-work-function-1 :initform nil :accessor immediate-mode-work-function-1)
-   (immediate-mode-work-function-2 :initform nil :accessor immediate-mode-work-function-2)
-   (immediate-mode-work-function-3 :initform nil :accessor immediate-mode-work-function-3)
-   (immediate-mode-work-function-4 :initform nil :accessor immediate-mode-work-function-4)
-   (immediate-mode-work-function-5 :initform nil :accessor immediate-mode-work-function-5)
-   (immediate-mode-work-function-6 :initform nil :accessor immediate-mode-work-function-6)
-   (backtrace :initform nil :accessor system-backtrace)
-   (error-msg :initform nil :accessor system-error-msg)
-   (select-boxes-descriptor-set-layout :initform nil :accessor krma-select-boxes-descriptor-set-layout)
-   (ubershader-per-instance-descriptor-set-layout :initform nil :accessor krma-ubershader-per-instance-descriptor-set-layout)
-   (ubershader-per-instance-descriptor-set :initform nil :accessor krma-ubershader-per-instance-descriptor-set)
-   (cc-semaphore :initform (bt:make-semaphore :name "compacting-complete")
-		 :accessor compacting-complete-semaphore)
-   (c-ready-sem :initform (bt:make-semaphore :name "compactor-ready" :count 1)
-		 :accessor compactor-ready-semaphore)
-   (fic-semaphore :initform (bt:make-semaphore :name "frame-iteration-complete" :count 1)
-		  :accessor frame-iteration-complete-semaphore)
-   (fi-ready-sem :initform (bt:make-semaphore :name "frame-iteration-ready" :count 1)
-		 :accessor frame-iteration-ready-semaphore)
-   (font :initform nil :accessor default-system-font)
-   (texture-descriptor-set-layout :initform nil :accessor krma-texture-descriptor-set-layout))
+  ((pipeline-store
+    :accessor krma-pipeline-store)
+   
+   (texture-sampler
+    :accessor krma-texture-sampler)
+   
+   (frame-managers
+    :accessor display-frame-managers
+    :initform nil)
+   
+   (releaseme-queues
+    :accessor releaseme-queues
+    :initform (make-array
+	       2
+	       :initial-contents (list (lparallel.queue:make-queue)
+				       (lparallel.queue:make-queue))))
+   (pending-release-queue
+    :accessor pending-release-queue
+    :initform (lparallel.queue:make-queue))
+   
+   (frame-release-queues
+    :accessor frame-release-queues
+    :initform nil)
+   
+   (compactor-thread
+    :initform nil
+    :accessor compactor-thread)
+
+   (compactor-exit-cons
+    :initform (list nil)
+    :accessor compactor-exit-cons)
+   
+   (current-frame-cons
+    :initform (list 0)
+    :accessor current-frame-cons)
+   
+   (current-draw-data-cons
+    :initform (list 0)
+    :accessor current-draw-data-cons)
+   
+   (retained-mode-handle-count-cons
+    :initform (list -1)
+    :accessor retained-mode-handle-count-cons)
+   
+   (immediate-mode-work-function-1
+    :initform nil
+    :accessor immediate-mode-work-function-1)
+   
+   (immediate-mode-work-function-2
+    :initform nil
+    :accessor immediate-mode-work-function-2)
+   
+   (immediate-mode-work-function-3
+    :initform nil
+    :accessor immediate-mode-work-function-3)
+   
+   (immediate-mode-work-function-4
+    :initform nil
+    :accessor immediate-mode-work-function-4)
+   
+   (immediate-mode-work-function-5
+    :initform nil
+    :accessor immediate-mode-work-function-5)
+   
+   (immediate-mode-work-function-6
+    :initform nil
+    :accessor immediate-mode-work-function-6)
+   
+   (backtrace
+    :initform nil
+    :accessor system-backtrace)
+   
+   (error-msg
+    :initform nil
+    :accessor system-error-msg)
+   
+   (select-boxes-descriptor-set-layout
+    :initform nil
+    :accessor krma-select-boxes-descriptor-set-layout)
+   
+   (ubershader-per-instance-descriptor-set-layout
+    :initform nil
+    :accessor krma-ubershader-per-instance-descriptor-set-layout)
+   
+   (ubershader-per-instance-descriptor-set
+    :initform nil
+    :accessor krma-ubershader-per-instance-descriptor-set)
+   
+   (cc-semaphore
+    :initform (bt:make-semaphore :name "compacting-complete")
+    :accessor compacting-complete-semaphore)
+   
+   (c-ready-sem
+    :initform (bt:make-semaphore :name "compactor-ready" :count 1)
+    :accessor compactor-ready-semaphore)
+   
+   (fic-semaphore
+    :initform (bt:make-semaphore :name "frame-iteration-complete" :count 1)
+    :accessor frame-iteration-complete-semaphore)
+   
+   (fi-ready-sem
+    :initform (bt:make-semaphore :name "frame-iteration-ready" :count 1)
+    :accessor frame-iteration-ready-semaphore)
+   
+   (font
+    :initform nil
+    :accessor default-system-font)
+   
+   (texture-descriptor-set-layout
+    :initform nil
+    :accessor krma-texture-descriptor-set-layout))   
+  
   (:default-initargs :enable-fragment-stores-and-atomics t))
 
 (defmethod clui::initialize-helper-window ((display krma::krma-enabled-display-mixin) helper-window)
@@ -425,7 +498,11 @@
   (setf (vk::window (vk::render-surface helper-window)) helper-window)
   helper-window)
 
-(defmethod shutdown-run-loop ((dpy krma-enabled-display-mixin))
+(defmethod shutdown-run-loop
+    ((dpy krma-enabled-display-mixin))
+  (stop-compactor-thread dpy)
+  (device-wait-idle (default-logical-device dpy))
+  (drain-all-release-queues dpy)
   (vk::shutdown-display dpy)
   (values))
 

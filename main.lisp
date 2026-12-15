@@ -400,7 +400,7 @@
 				   dpy command-buffer
 				   (aref (rm-draw-data scene) current-draw-data-index)
 				   (im-draw-data scene)
-				   (aref (releaseme-queues dpy) current-draw-data-index)))
+				   (pending-release-queue dpy)))
 		   (maybe-defer-debug (dpy)
 		     (vkCmdNextSubpass (h command-buffer) VK_SUBPASS_CONTENTS_INLINE)))))
 
@@ -430,22 +430,22 @@
 (defun maybe-destroy-old-swapchain (window)
   (let ((old-swapchain (vk::swapchain-recreated? window)))
     (when old-swapchain
+      (device-wait-idle (vk::device old-swapchain))
       (destroy-swapchain old-swapchain)
-      (setf (vk::swapchain-recreated? window) nil))))
+      (setf (vk::swapchain-recreated? window) nil)))
+  (values))
 
 (defvar *wait-time* 1)
 
-#+NIL
-    (do ((window (clui::display-window-list-head dpy) (clui::window-next window)))
-	((null window))
-      ;; probably going to need a select box per framebuffer
-      (when *frame-initialized*
-	(let* ((number-of-images (number-of-images (swapchain window))))
-	  (maybe-defer-debug (dpy)
-	    (read-select-boxes window current-frame))
-	  (maybe-defer-debug (dpy)
-	    (read-selection-set window number-of-images current-frame))))
-      #+NIL(print (krma-selection-set-table window)))
+(defun verify-frame-resource-count (dpy frame-count)
+  (assert (plusp frame-count))
+  (do ((window (clui::display-window-list-head dpy)
+               (clui::window-next window)))
+      ((null window))
+    (when (vk::window-initialized? window)
+      (assert (= (length (frame-resources window))
+                 frame-count))))
+  (values))
 
 (defun frame-iteration (dpy frame-count show-frame-rate?)
 
@@ -455,6 +455,9 @@
 	 (current-draw-data (car current-draw-data-cons))
 	 (device (default-logical-device dpy)))
 
+    (verify-frame-resource-count dpy frame-count)
+    (ensure-frame-release-queues dpy device frame-count)
+    
     (do ((window (clui::display-window-list-head dpy) (clui::window-next window)))
 	((null window))
       
@@ -491,6 +494,8 @@
 	(maybe-defer-debug (dpy)
 	  (read-selection-set window nil current-frame))))
     
+    (retire-frame-release-queue dpy current-frame current-draw-data)
+    
     (do ((window (clui::display-window-list-head dpy) (clui::window-next window)))
 	((null window))
       
@@ -526,9 +531,13 @@
     (setq *frame-initialized* t)
 
     (bt:wait-on-semaphore (compacting-complete-semaphore dpy))
+
+    (accumulate-frame-release-queue dpy current-frame)
+    
     (bt:signal-semaphore (frame-iteration-complete-semaphore dpy))
 
-    (update-counts (current-frame-cons dpy) (current-draw-data-cons dpy) (number-of-images (swapchain (main-window (first (display-frame-managers dpy)))))))
+    (update-counts current-frame-cons current-draw-data-cons frame-count)
+    )
 
   (bt:wait-on-semaphore (compactor-ready-semaphore dpy))
   (bt:signal-semaphore (frame-iteration-ready-semaphore dpy))
@@ -538,6 +547,9 @@
 (defun compactor-thread-iteration (dpy active-scenes)
   (bt:signal-semaphore (compactor-ready-semaphore dpy))
   (bt:wait-on-semaphore (frame-iteration-ready-semaphore dpy))
+
+  (when (car (compactor-exit-cons dpy))
+    (return-from compactor-thread-iteration nil))
   
   (let* ((current-draw-data-cons (current-draw-data-cons dpy))
 	 (alt-index (mod (1+ (car current-draw-data-cons)) 2))
@@ -563,7 +575,7 @@
 					(lparallel.queue:pop-queue work-queue)))
 		       do (funcall work)))
 	       
-	       (compact-draw-lists dpy draw-data releaseme-queue)))
+	       (compact-draw-lists dpy draw-data (pending-release-queue dpy))))
 
     (bt:signal-semaphore (compacting-complete-semaphore dpy))
     (bt:wait-on-semaphore (frame-iteration-complete-semaphore dpy))
@@ -571,23 +583,43 @@
 
 (defun compactor-loop (dpy)
   ;; doesn't start until after first render loop iteration
-  (tagbody
-   again
-     (let ((active-scenes ()))
-       (loop for app in (display-frame-managers dpy)
-	     do (setf active-scenes (nconc active-scenes (active-scenes app))))
-       (compactor-thread-iteration dpy active-scenes))
-     ;; todo: make close button on window setf application-exit? to t.
-     (when (clui::run-loop-exit? dpy)
-       (go exit))
-     (go again)
-   exit))
+  (loop until (car (compactor-exit-cons dpy))
+        do (let ((active-scenes nil))
+             (loop for app in (display-frame-managers dpy)
+                   do (setf active-scenes
+                            (append active-scenes
+                                    (active-scenes app))))
+             (compactor-thread-iteration dpy active-scenes)))
+  (values))
 
 (defun start-compactor-thread (dpy)
+  (setf (car (compactor-exit-cons dpy)) nil)
   (setf (compactor-thread dpy)
-	(bt:make-thread #'(lambda ()
-			    (compactor-loop dpy))
-			:name "draw-list-compactor-thread")))
+        (bt:make-thread
+         #'(lambda ()
+             (compactor-loop dpy))
+         :name "draw-list-compactor-thread")))
+
+(defun stop-compactor-thread (dpy)
+  (let ((thread (compactor-thread dpy)))
+    (when thread
+      #+sbcl
+      (sb-ext:atomic-update
+       (car (compactor-exit-cons dpy))
+       (constantly t))
+      #-sbcl
+      (setf (car (compactor-exit-cons dpy)) t)
+
+      ;; Wake the compactor regardless of which semaphore
+      ;; it is currently waiting on.
+      (bt:signal-semaphore
+       (frame-iteration-ready-semaphore dpy))
+      (bt:signal-semaphore
+       (frame-iteration-complete-semaphore dpy))
+
+      (bt:join-thread thread)
+      (setf (compactor-thread dpy) nil)))
+  (values))
 
 (defvar *threshold* 0.008)
 (defvar *test* 1290)
@@ -619,7 +651,7 @@
   (declare (ignore view rect))
   (with-slots ((dpy clui::display) queue command-pool) window
     (maybe-defer-debug (dpy)
-      (frame-iteration dpy (number-of-images (swapchain window)) (window-show-frame-rate? window)))))
+      (frame-iteration dpy (length (frame-resources window)) (window-show-frame-rate? window)))))
 
 #+cocoa
 (defmethod clui::content-view-draw-rect (window view rect)
@@ -660,10 +692,79 @@
 		    (return))
 
 		  (maybe-defer-debug (dpy)
-		    (frame-iteration dpy (number-of-images (swapchain main-window)) show-frame-rate?)))
+		    (frame-iteration dpy (length (frame-resources main-window)) show-frame-rate?)))
       
       (shutdown-run-loop dpy))))
 
 (defmethod clui:main ((frame-manager krma-frame-manager-mixin) &rest args &key &allow-other-keys)
   (apply #'krma-main frame-manager args))
 
+
+(defun transfer-release-queue (source destination)
+  (loop for work = (lparallel.queue:try-pop-queue source)
+        while work
+        do (lparallel.queue:push-queue work destination))
+  (values))
+
+
+(defun defer-release-memory (dpy memory-block)
+  (lparallel.queue:push-queue
+   #'(lambda ()
+       (release-memory memory-block))
+   (pending-release-queue dpy))
+  (values))
+
+
+(defun ensure-frame-release-queues (dpy device frame-count)
+  (let ((queues (frame-release-queues dpy)))
+    (unless (and queues (= (length queues) frame-count))
+      (when queues
+        ;; Frame-resource count has changed. Complete outstanding
+        ;; GPU work before retiring the old release queues.
+        (device-wait-idle device)
+        (let ((destination
+                (aref (releaseme-queues dpy)
+                      (car (current-draw-data-cons dpy)))))
+          (loop for queue across queues
+                do (transfer-release-queue queue destination))))
+      (setf (frame-release-queues dpy)
+            (make-array
+             frame-count
+             :initial-contents
+             (loop repeat frame-count
+                   collect (lparallel.queue:make-queue))))))
+  (values))
+
+
+(defun retire-frame-release-queue
+    (dpy current-frame current-draw-data)
+  (transfer-release-queue
+   (aref (frame-release-queues dpy) current-frame)
+   (aref (releaseme-queues dpy) current-draw-data))
+  (values))
+
+
+(defun accumulate-frame-release-queue (dpy current-frame)
+  (transfer-release-queue
+   (pending-release-queue dpy)
+   (aref (frame-release-queues dpy) current-frame))
+  (values))
+
+(defun drain-release-queue (queue)
+  (loop for work = (lparallel.queue:try-pop-queue queue)
+        while work
+        do (funcall work))
+  (values))
+
+
+(defun drain-all-release-queues (dpy)
+  (drain-release-queue (pending-release-queue dpy))
+
+  (when (frame-release-queues dpy)
+    (loop for queue across (frame-release-queues dpy)
+          do (drain-release-queue queue)))
+
+  (loop for queue across (releaseme-queues dpy)
+        do (drain-release-queue queue))
+
+  (values))
