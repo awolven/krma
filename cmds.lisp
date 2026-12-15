@@ -54,19 +54,33 @@
 				 (point-size nil) (line-thickness nil) (material nil) (elevation 0) (instance-array nil))))
   (font))
 
-
 (defclass field-data ()
-  ((coefficient-memory
+  ((coefficient-array
+    :initarg :coefficient-array
+    :accessor field-data-coefficient-array)
+
+   (uploaded-coefficient-array
+    :initform nil
+    :accessor field-data-uploaded-coefficient-array)
+
+   (coefficient-memory
     :initarg :coefficient-memory
     :initform nil
     :accessor field-data-coefficient-memory)
+
+   (coefficient-size-aligned
+    :initform 0
+    :accessor field-data-coefficient-size-aligned)
+
    (polynomial-order
     :initarg :polynomial-order
     :accessor field-data-polynomial-order)
+
    (minimum
     :initarg :minimum
     :initform 0.0f0
     :accessor field-data-minimum)
+
    (maximum
     :initarg :maximum
     :initform 1.0f0

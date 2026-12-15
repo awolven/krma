@@ -203,12 +203,6 @@
 
 		     (with-foreign-object (pvalues2 :float +fragment-shader-pc-size+)
 		       
-		       (when (typep cmd 'field-draw-indexed-cmd)
-			 (populate-field-fragment-push-constants
-			  pvalues2
-			  (field-cmd-field-data cmd)
-			  (default-logical-device dpy)))
-		       
 		       (when (typep cmd 'text-draw-indexed-cmd)
 			 (let ((font (or (text-cmd-font cmd) pipeline-default-font)))
 			   (when font
@@ -216,6 +210,16 @@
 			       (if px-range
 				   (setf (mem-aref pvalues2 :float +text-fragment-shader-px-range-offset+) (clampf px-range))
 				   (setf (mem-aref pvalues2 :float +text-fragment-shader-px-range-offset+) 32.0f0))))))
+
+		       (when (typep cmd 'field-draw-indexed-cmd)
+			 (let ((field-data (field-cmd-field-data cmd)))
+			   (maybe-initialize-field-data-buffer
+			    device field-data releaseme-queue)
+
+			   (populate-field-fragment-push-constants
+			    pvalues2
+			    field-data
+			    (default-logical-device dpy))))
 
 		       (setf (mem-aref pvalues2 :float +fragment-shader-select-box-min-offset+) (clampf (krma-select-box-x0 window))
 			     (mem-aref pvalues2 :float (1+ +fragment-shader-select-box-min-offset+)) (clampf (krma-select-box-y0 window))
@@ -418,11 +422,13 @@
 		  (mem-aref pvalues2 :float (1+ +fragment-shader-select-box-max-offset+)) (clampf (krma-select-box-y1 window)))
 
 	    (when maybe-field-data
+	      (maybe-initialize-field-data-buffer
+	       device maybe-field-data releaseme-queue)
+
 	      (populate-field-fragment-push-constants
 	       pvalues2
 	       maybe-field-data
 	       (default-logical-device dpy)))
-	    
 
 	    (when (typep pipeline '3d-texture-with-normals-pipeline-mixin)
 	      (let* ((material (if group (group-material group) (make-material "default")))

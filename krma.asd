@@ -26,6 +26,7 @@
    (:file "foreign-arrays")
    (:file "instance-array")
    (:file "cmds")
+   (:file "field-data")
    (:file "draw-list")
    (:file "draw-data")
    (:file "compact-draw-list")
@@ -59,7 +60,8 @@
 			 #p"submodules:clim-protocol;"
 			 #p"submodules:cl-vulkan;"
 			 #p"submodules:clui;"
-			 #p"submodules:3d-math;")))
+			 #+NOTRIGHTNOW #p"submodules:3d-math;"
+			 )))
   (loop for directory in directories
 	do (pushnew (translate-logical-pathname directory) asdf:*central-registry*)))
 
