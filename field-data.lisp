@@ -1,13 +1,9 @@
 (in-package :krma)
 
-
-
 (defun update-field-data-coefficients (field-data new-coefficients)
   (setf (field-data-coefficient-array field-data)
 	new-coefficients)
   (values))
-
-(in-package :krma)
 
 (defun upload-field-coefficient-array
     (device coefficients memory-block size-aligned)

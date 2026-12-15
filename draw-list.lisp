@@ -1461,12 +1461,63 @@
 	       (textured-3d-vertex-array-push-extend vertex-array ub32-oid x y z u v ub32-color)
                (index-array-push-extend index-array i)
                finally
-               (setq number-of-vertices (1+ i)))))
+		  (setq number-of-vertices (1+ i)))))
+      (assert (>= number-of-vertices 3))
+      (assert (zerop (mod number-of-vertices 3)))
       (let ((cmd (make-standard-draw-indexed-cmd
 		  3d-draw-list
 		  first-index number-of-vertices vtx-offset
 		  atom-group model-mtx
 		  nil texture nil nil nil)))
+        (vector-push-extend cmd cmd-vector)
+        cmd))))
+
+(defun %draw-list-draw-field-3d-triangle-list
+    (3d-draw-list ub32-oid ub32-color seq-vertices)
+  (declare (type field-3d-vertex-draw-list 3d-draw-list))
+  (%draw-list-draw-textured-3d-triangle-list
+   3d-draw-list ub32-oid ub32-color seq-vertices))
+
+
+(defun %draw-list-add-field-3d-triangle-list
+    (3d-draw-list cmd-vector ub32-oid atom-group model-mtx
+     texture ub32-color field-data seq-vertices)
+  (declare (type 3d-vertex-draw-list-mixin 3d-draw-list))
+  (declare (type (unsigned-byte 32) ub32-oid ub32-color))
+  (declare (type field-data field-data))
+  (declare (type sequence seq-vertices))
+  (let* ((index-array (draw-list-index-array 3d-draw-list))
+         (vertex-array (draw-list-vertex-array 3d-draw-list))
+         (vtx-offset (foreign-array-fill-pointer vertex-array))
+         (first-index (foreign-array-fill-pointer index-array))
+         (number-of-vertices 0))
+    (declare (type fixnum number-of-vertices))
+    (with-draw-list-transaction
+        (%draw-list-add-field-3d-triangle-list
+         3d-draw-list first-index vtx-offset)
+      (etypecase seq-vertices
+        (list
+         (loop for (x y z u v) on seq-vertices
+                 by #'(lambda (list)
+                        (nthcdr 5 list))
+               for i from 0 below #.(1- most-positive-fixnum)
+               do (setq x (clampf x))
+                  (setq y (clampf y))
+                  (setq z (clampf z))
+                  (setq u (clampf u))
+                  (setq v (clampf v))
+                  (textured-3d-vertex-array-push-extend
+                   vertex-array ub32-oid x y z u v ub32-color)
+                  (index-array-push-extend index-array i)
+                  (incf number-of-vertices))))
+      (assert (>= number-of-vertices 3))
+      (assert (zerop (mod number-of-vertices 3)))
+      (let ((cmd (make-field-draw-indexed-cmd
+                  field-data
+                  3d-draw-list
+                  first-index number-of-vertices vtx-offset
+                  atom-group model-mtx
+                  nil texture nil nil nil)))
         (vector-push-extend cmd cmd-vector)
         cmd))))
 

@@ -457,6 +457,10 @@
            #:scene-add-textured-3d-triangle-list-flat           
            #:scene-draw-textured-3d-triangle-list-flat
 
+	   #:scene-add-field-3d-triangle-list-primitive-flat
+	   #:scene-add-field-3d-triangle-list-flat
+	   #:scene-draw-field-3d-triangle-list-flat
+	   
            #:scene-add-textured-3d-triangle-strip-primitive-flat
            #:scene-draw-textured-3d-triangle-strip-flat
 
@@ -500,6 +504,12 @@
 
            #:group-set-light-position
            #:group-set-light-position-1
+
+	   #:field-data
+	   #:field-data-polynomial-order
+	   #:field-data-minimum
+	   #:field-data-maximum
+	   #:update-field-data-coefficients
 
 	   #:vertex-uniform-buffer
 	   #:create-uniform-buffer

@@ -1397,6 +1397,66 @@
   (let ((draw-data (im-draw-data scene)))
     (%draw-data-draw-textured-3d-triangle-list draw-data object-id group texture (canonicalize-color color) vertices)))
 
+(defun scene-add-field-3d-triangle-list-primitive-flat
+    (scene group model-matrix texture color field-data vertices
+     &optional (object-id 0))
+  "Retained-mode function, returns a handle for a 3d scalar field
+triangle list primitive. Vertices are supplied as a flat list of
+x, y, z, u and v components, where u and v are polynomial
+evaluation coordinates. Texture supplies the field color map.
+Dispatches actual work to the render thread."
+  (declare (type krma-essential-scene-mixin scene))
+  (declare (type sequence vertices))
+  (declare (type (or 3dm.f::mat4 3dm.d::mat4 3dm.rat::mat4 null)
+                 model-matrix))
+  (declare (type (unsigned-byte 32) object-id))
+  (declare (type atom group))
+  (declare (type field-data field-data))
+  (setq color (canonicalize-color color))
+  (rm-dispatch-to-render-thread-with-handle (scene draw-data handle)
+    (%draw-data-add-field-3d-triangle-list-primitive
+     draw-data handle object-id group
+     (when model-matrix (mcopy-mat4-to-single-float model-matrix))
+     texture color field-data vertices)))
+
+(defun scene-add-field-3d-triangle-list-flat
+    (scene group texture color field-data vertices
+     &optional (object-id 0))
+  "Retained-mode function, adds a 3d scalar field triangle list
+to the draw-lists, returns no values. Vertices are supplied as
+a flat list of x, y, z, u and v components, where u and v are
+polynomial evaluation coordinates. Texture supplies the field
+color map. Dispatches actual work to the render thread.
+To delete the triangle list, delete the entire group."
+  (declare (type krma-essential-scene-mixin scene))
+  (declare (type sequence vertices))
+  (declare (type (unsigned-byte 32) object-id))
+  (declare (type (and atom t) group))
+  (declare (type field-data field-data))
+  (setq color (canonicalize-color color))
+  (rm-dispatch-to-render-thread (scene draw-data)
+    (%draw-data-add-field-3d-triangle-list
+     draw-data object-id group texture color field-data vertices)))
+
+(defun scene-draw-field-3d-triangle-list-flat
+    (scene group texture color field-data vertices
+     &optional (object-id 0))
+  "Immediate-mode function, draws a 3d scalar field triangle list,
+returns no values. Vertices are supplied as a flat list of
+x, y, z, u and v components, where u and v are polynomial
+evaluation coordinates. Texture supplies the field color map.
+Performs work in the current thread, which should be the render
+thread. Effects last only for the current frame."
+  (declare (type krma-essential-scene-mixin scene))
+  (declare (type sequence vertices))
+  (declare (type (unsigned-byte 32) object-id))
+  (declare (type (and atom t) group))
+  (declare (type field-data field-data))
+  (let ((draw-data (im-draw-data scene)))
+    (%draw-data-draw-field-3d-triangle-list
+     draw-data object-id group texture
+     (canonicalize-color color) field-data vertices)))
+
 ;; textured-3d-triangle-strip-flat
 #+NIL
 (defun scene-add-textured-3d-triangle-strip-primitive-flat (scene group model-matrix texture color vertices &optional (object-id 0))
@@ -1815,24 +1875,26 @@
   (handler-case
       (progn
         (flet ((free-group-draw-lists (ht)
-                 (unless ht
-                   (warn "ht is null"))
+		 (unless ht
+		   (warn "ht is null"))
 
 		 (let ((new-ht (make-hash-table :test #'equal)))
 
-		     (maphash #'(lambda (key draw-list)
-				  (unless (find (car key) list-of-groups)
-				    (setf (gethash key new-ht) draw-list))
-				  (when (find (car key) list-of-groups)
-				    (let ((im (draw-list-index-memory draw-list))
-					  (vm (draw-list-vertex-memory draw-list)))
-				      (when im
-					(release-memory im))
-				      (when vm
-					(release-memory vm)))))
-			      ht)
+		   (maphash
+		    #'(lambda (key draw-list)
+			(if (find (car key) list-of-groups)
+			    (do ((dl draw-list (draw-list-prev dl)))
+				((null dl))
+			      (let ((im (draw-list-index-memory dl))
+				    (vm (draw-list-vertex-memory dl)))
+				(when im
+				  (release-memory im))
+				(when vm
+				  (release-memory vm))))
+			    (setf (gethash key new-ht) draw-list)))
+		    ht)
 
-		     new-ht))
+		   new-ht))
 
                (delete-primitives-with-groups (draw-list)
 		 (let ((cmd-vector (draw-list-cmd-vector draw-list)))
@@ -1873,6 +1935,9 @@
                        3d-triangle-list-draw-list
                        3d-triangle-list-with-normals-draw-list
 
+		       2d-field-triangle-list-draw-list-table
+		       3d-field-triangle-list-draw-list-table
+
 		       dpy)
               draw-data
 
@@ -1892,6 +1957,12 @@
             (setf 3d-triangle-list-draw-list-table (free-group-draw-lists 3d-triangle-list-draw-list-table))
             (setf 3d-triangle-list-with-normals-draw-list-table
 		  (free-group-draw-lists 3d-triangle-list-with-normals-draw-list-table))
+
+	    (setf 2d-field-triangle-list-draw-list-table
+		  (free-group-draw-lists 2d-field-triangle-list-draw-list-table))
+	    
+	    (setf 3d-field-triangle-list-draw-list-table
+		  (free-group-draw-lists 3d-field-triangle-list-draw-list-table))
 
 	    ;;(setf 2d-triangle-list-draw-list-table (make-hash-table :test #'equalp))
 
@@ -1986,7 +2057,7 @@
 		       draw-lists)))
 	   (let ((ght (krma::rm-draw-data-group-hash-table dd)))
 	     (let ((r '()))
-	       (maphash (lambda (k v) (declare (ignore k)) (push v r)) ght) 
+	       (maphash (lambda (k v) (declare (ignore v)) (push k r)) ght) 
 	       (krma::delete-groups-1 dd r)
 	       (clrhash ght)))
 	   (let ((pht (krma::rm-draw-data-handle-hash-table dd)))
@@ -2043,7 +2114,7 @@
 		       draw-lists)))
 	   (let ((ght (krma::rm-draw-data-group-hash-table dd)))
 	     (let ((r '()))
-	       (maphash (lambda (k v) (declare (ignore k)) (push v r)) ght) 
+	       (maphash (lambda (k v) (declare (ignore v)) (push k r)) ght) 
 	       (krma::delete-groups-1 dd r)
 	       (clrhash ght)))
 	   (let ((pht (krma::rm-draw-data-handle-hash-table dd)))
@@ -2066,20 +2137,23 @@
   (handler-case
       (progn
         (flet ((free-group-draw-lists (ht)
-                 (unless ht
-                   (warn "ht is null"))
-                 (maphash #'(lambda (key draw-list)
-                              (declare (ignore key))
-                              ;; we're wanting to delete all groups from immediate mode draw lists!
-                              (let ((im (draw-list-index-memory draw-list))
-                                    (vm (draw-list-vertex-memory draw-list)))
-				
-				(when im
-				  (release-memory im))
-				(when vm
-				  (release-memory vm))
-                                nil))
-                          ht)))
+		 (unless ht
+		   (warn "ht is null"))
+
+		 (maphash
+		  #'(lambda (key draw-list)
+		      (declare (ignore key))
+		      (do ((dl draw-list (draw-list-prev dl)))
+			  ((null dl))
+			(let ((im (draw-list-index-memory dl))
+			      (vm (draw-list-vertex-memory dl)))
+			  (when im
+			    (release-memory im))
+			  (when vm
+			    (release-memory vm)))))
+		  ht)
+
+		 (clrhash ht)))
 
           (with-slots (2d-point-list-draw-list-table
                        2d-line-list-draw-list-table
@@ -2089,6 +2163,8 @@
                        3d-line-list-draw-list-table
                        3d-triangle-list-draw-list-table
                        3d-triangle-list-with-normals-draw-list-table
+		       2d-field-triangle-list-draw-list-table
+		       3d-field-triangle-list-draw-list-table
                        )
               draw-data
 
@@ -2104,7 +2180,9 @@
             (free-group-draw-lists 3d-point-list-draw-list-table)
             (free-group-draw-lists 3d-line-list-draw-list-table)
             (free-group-draw-lists 3d-triangle-list-draw-list-table)
-            (free-group-draw-lists 3d-triangle-list-with-normals-draw-list-table))))
+            (free-group-draw-lists 3d-triangle-list-with-normals-draw-list-table)
+	    (free-group-draw-lists 2d-field-triangle-list-draw-list-table)
+	    (free-group-draw-lists 3d-field-triangle-list-draw-list-table))))
 
     (error (c)
       (warn (concatenate 'string "while in %purge-im-groups-1 ..." (princ-to-string c))))))
