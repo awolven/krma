@@ -1176,3 +1176,45 @@
 
 (setf (immediate-mode-work-function-6 (default-display))
       #'scene-draw-text-test)
+
+(defparameter *test-field-color-map*
+  (make-test-field-color-map (default-display)))
+
+(defparameter *test-field-data*
+  (make-instance 'field-data
+    :polynomial-order 2
+    :minimum 0.0f0
+    :maximum 1.0f0
+    :coefficient-array
+    (make-array 6
+                :element-type 'single-float
+                :initial-contents
+                '(0.0f0 0.0f0 1.0f0
+                  0.0f0 0.0f0 1.0f0))))
+
+#+NOTYET
+(defparameter *test-field-handle*
+  (scene-add-field-2d-triangle-list-primitive
+   (default-scene)
+   :test-field
+   nil
+   *test-field-color-map*
+   #xffffffff
+   *test-field-data*
+   (list 100 100  0.0f0 0.0f0
+         100 500  0.0f0 1.0f0
+         500 500  1.0f0 0.0f0)))
+
+(defun draw-test-field ()
+  (scene-draw-field-2d-triangle-list
+   (default-scene)
+   :test-field-3
+   *test-field-color-map*
+   #xffffffff
+   *test-field-data*
+   (list 100 550  0.0f0 0.0f0
+         100 950  0.0f0 1.0f0
+         500 950  1.0f0 0.0f0)))
+
+(setf (immediate-mode-work-function-6 (default-display))
+      #'draw-test-field)

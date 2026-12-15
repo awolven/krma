@@ -845,6 +845,77 @@
         (vector-push-extend cmd cmd-vector)
         cmd))))
 
+(defun %draw-list-draw-field-2d-triangle-list
+    (2d-draw-list ub32-oid ub32-color sf-elevation seq-vertices)
+  (declare (type field-3d-vertex-draw-list 2d-draw-list))
+  (declare (type (unsigned-byte 32) ub32-oid ub32-color))
+  (declare (type sequence seq-vertices))
+  (let* ((index-array (draw-list-index-array 2d-draw-list))
+         (vertex-array (draw-list-vertex-array 2d-draw-list))
+         (first-index (foreign-array-fill-pointer index-array))
+         (vtx-offset (foreign-array-fill-pointer vertex-array))
+         (number-of-vertices 0))
+    (declare (type fixnum number-of-vertices))
+    (with-draw-list-transaction
+        (%draw-list-draw-field-2d-triangle-list
+         2d-draw-list first-index vtx-offset)
+      (etypecase seq-vertices
+        (list
+         (loop for (x y u v) on seq-vertices by #'cddddr
+               do (setq x (clampf x))
+                  (setq y (clampf y))
+                  (setq u (clampf u))
+                  (setq v (clampf v))
+                  (let ((offset
+                          (textured-3d-vertex-array-push-extend
+                           vertex-array ub32-oid
+                           x y sf-elevation u v ub32-color)))
+                    (index-array-push-extend index-array offset))
+                  (incf number-of-vertices))))
+      (assert (>= number-of-vertices 3))
+      (assert (zerop (mod number-of-vertices 3)))
+      (values))))
+
+(defun %draw-list-add-field-2d-triangle-list
+    (2d-draw-list cmd-vector ub32-oid atom-group model-mtx
+     texture ub32-color field-data sf-elevation seq-vertices)
+  (declare (type 3d-vertex-draw-list-mixin 2d-draw-list))
+  (declare (type (unsigned-byte 32) ub32-oid ub32-color))
+  (declare (type field-data field-data))
+  (declare (type sequence seq-vertices))
+  (let* ((index-array (draw-list-index-array 2d-draw-list))
+         (vertex-array (draw-list-vertex-array 2d-draw-list))
+         (vtx-offset (foreign-array-fill-pointer vertex-array))
+         (first-index (foreign-array-fill-pointer index-array))
+         (number-of-vertices 0))
+    (declare (type fixnum number-of-vertices))
+    (with-draw-list-transaction
+        (%draw-list-add-field-2d-triangle-list
+         2d-draw-list first-index vtx-offset)
+      (etypecase seq-vertices
+        (list
+         (loop for (x y u v) on seq-vertices by #'cddddr
+               for i from 0 below #.(1- most-positive-fixnum)
+               do (setq x (clampf x))
+                  (setq y (clampf y))
+                  (setq u (clampf u))
+                  (setq v (clampf v))
+                  (textured-3d-vertex-array-push-extend
+                   vertex-array ub32-oid
+                   x y sf-elevation u v ub32-color)
+                  (index-array-push-extend index-array i)
+                  (incf number-of-vertices))))
+      (assert (>= number-of-vertices 3))
+      (assert (zerop (mod number-of-vertices 3)))
+      (let ((cmd (make-field-draw-indexed-cmd
+                  field-data
+                  2d-draw-list
+                  first-index number-of-vertices vtx-offset
+                  atom-group model-mtx
+                  nil texture nil nil nil sf-elevation)))
+        (vector-push-extend cmd cmd-vector)
+        cmd))))
+
 (defun %draw-list-add-filled-2d-triangle-strip (3d-draw-list cmd-vector ub32-oid atom-group model-mtx ub32-color sf-elevation seq-vertices)
   (declare (type 3d-vertex-draw-list-mixin 3d-draw-list))
   (declare (type (unsigned-byte 32) ub32-oid ub32-color))

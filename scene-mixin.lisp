@@ -939,6 +939,68 @@
   (let ((draw-data (im-draw-data scene)))
     (%draw-data-draw-filled-2d-triangle-list draw-data object-id group (canonicalize-color color) (clampf elevation) vertices)))
 
+(defun scene-add-field-2d-triangle-list-primitive
+    (scene group model-matrix texture color field-data vertices
+     &optional (object-id 0) (elevation 0))
+  "Retained-mode function, returns a handle for a 2d scalar
+field triangle list primitive. Vertices are supplied as a flat
+list of x, y, u and v components. Texture supplies the field
+color map. Dispatches actual work to the render thread."
+  (declare (type krma-essential-scene-mixin scene))
+  (declare (type sequence vertices))
+  (declare (type (or 3dm.f::mat4 3dm.d::mat4 3dm.rat::mat4 null)
+                 model-matrix))
+  (declare (type (unsigned-byte 32) object-id))
+  (declare (type atom group))
+  (declare (type field-data field-data))
+  (setq color (canonicalize-color color))
+  (setq elevation (clampf elevation))
+  (rm-dispatch-to-render-thread-with-handle (scene draw-data handle)
+    (%draw-data-add-field-2d-triangle-list-primitive
+     draw-data handle object-id group
+     (when model-matrix (mcopy-mat4-to-single-float model-matrix))
+     texture color field-data elevation vertices)))
+
+
+(defun scene-add-field-2d-triangle-list
+    (scene group texture color field-data vertices
+     &optional (object-id 0) (elevation 0))
+  "Retained-mode function, adds a 2d scalar field triangle list
+to the draw-lists. Vertices are supplied as a flat list of
+x, y, u and v components. Texture supplies the field color map.
+Dispatches actual work to the render thread.
+To delete the triangle list, delete the entire group."
+  (declare (type krma-essential-scene-mixin scene))
+  (declare (type sequence vertices))
+  (declare (type (unsigned-byte 32) object-id))
+  (declare (type (and atom t) group))
+  (declare (type field-data field-data))
+  (setq color (canonicalize-color color))
+  (setq elevation (clampf elevation))
+  (rm-dispatch-to-render-thread (scene draw-data)
+    (%draw-data-add-field-2d-triangle-list
+     draw-data object-id group texture color
+     field-data elevation vertices)))
+
+
+(defun scene-draw-field-2d-triangle-list
+    (scene group texture color field-data vertices
+     &optional (object-id 0) (elevation 0))
+  "Immediate-mode function, draws a 2d scalar field triangle
+list. Vertices are supplied as a flat list of x, y, u and v
+components. Texture supplies the field color map.
+Performs work in the current thread, which should be the
+render thread. Effects last only for the current frame."
+  (declare (type krma-essential-scene-mixin scene))
+  (declare (type sequence vertices))
+  (declare (type (unsigned-byte 32) object-id))
+  (declare (type (and atom t) group))
+  (declare (type field-data field-data))
+  (%draw-data-draw-field-2d-triangle-list
+   (im-draw-data scene) object-id group texture
+   (canonicalize-color color) field-data
+   (clampf elevation) vertices))
+
 ;; filled-2d-triangle-strip
 (defun scene-add-filled-2d-triangle-strip-primitive (scene group model-matrix color vertices &optional (object-id 0) (elevation 0))
   "Retained-mode function, returns a handle for a filled 2d triangle strip primitive.  Required arguments: scene must be of type krma-essential-scene-mixin, group must be an atom, possibly nil (meaning not associated with a group), model-matrix must either be a 3dm:mat4 or nil (nil effectively means identity),   color can either be a 4 component vector who's elements are real numbers between zero and one, or a 32 bit unsigned integer, vertices must be of the form (list x0 y0  x1 y1 ... xn yn) where the x and y values represent successive vertices of a triangle strip and must be real numbers,    Dispatches actual work to render thread.  To delete the triangle strip, you must delete the primitive using the handle or delete the entire group, if any."
@@ -2285,6 +2347,7 @@ thread. Effects last only for the current frame."
 				    (group1 (cmd-group one))
 				    (elevation2 (vec4 0 0 (cmd-elevation two) 1))
 				    (group2 (cmd-group two)))
+				;; need to find out why I commented these cmd-model-matrix thingys out:
 				#+NIL
 				(when (cmd-model-mtx one)
 				  (setq elevation1 (m* (cmd-model-mtx one) elevation1)))
@@ -2303,29 +2366,12 @@ thread. Effects last only for the current frame."
 				      (let ((m2 (group-model-matrix g2)))
 					(when m2
 					  (setq elevation2 (m* m2 elevation2)))))))
-				(< (vz (safe-euclid elevation1)) (vz (safe-euclid elevation2))))))))
-	   (check-for-compaction (draw-list)
-	     ;; should this be done in compaction thread?
-	     ;; seems convenient here, since it's sorted
-	     ;; actually, don't i already compact cmd vector in compaction thread??
-	     
-		 
-	     #+NOMORE
-	     (let* ((cmds (draw-list-cmd-vector draw-list))
-		    (pos (position nil cmds)))
-	       (when pos
-		 (let ((holes (- (fill-pointer cmds) pos)))
-		   (when (> holes (floor (* (fill-pointer cmds) *compact-trigger*)))
-		     (setf (draw-list-needs-compaction? draw-list) t)))))))
+				(< (vz (safe-euclid elevation1)) (vz (safe-euclid elevation2)))))))))
       
       (do-sort 2d-point-list-draw-list)
-      ;;(check-for-compaction 2d-point-list-draw-list)
       (do-sort 2d-line-list-draw-list)
-      ;;(check-for-compaction 2d-line-list-draw-list)
       (do-sort 2d-triangle-list-draw-list)
-      ;;(check-for-compaction 2d-triangle-list-draw-list)
-      (do-sort 2d-triangle-list-draw-list-for-text)
-      #+NIL(check-for-compaction 2d-triangle-list-draw-list-for-text))))
+      (do-sort 2d-triangle-list-draw-list-for-text))))
 	       
 (defun delete-all-from-scene (scene)
   (rm-dispatch-to-render-thread (scene draw-data)

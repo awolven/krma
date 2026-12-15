@@ -415,6 +415,10 @@
 	   #:scene-add-textured-2d-triangle-list
 	   #:scene-draw-textured-2d-triangle-list
 
+	   #:scene-add-field-2d-triangle-list-primitive
+	   #:scene-add-field-2d-triangle-list
+	   #:scene-draw-field-2d-triangle-list
+
 	   #:scene-add-filled-2d-convex-polygon-primitive
            #:scene-add-filled-2d-convex-polygon           
            #:scene-draw-filled-2d-convex-polygon
