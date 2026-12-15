@@ -1,16 +1,16 @@
 (in-package :krma)
 
 (defstruct (instance-array
-	     (:include foreign-adjustable-array)
-	     (:constructor make-instance-array
-			   (&optional
-			    (allocated-count +draw-list-alloc-size+)
-			    (foreign-type :unsigned-int)
-			    (foreign-type-size (foreign-type-size foreign-type))
-			    (fill-pointer 0)
-			    (bytes (make-array (* (ash foreign-type-size -2)
-						  (cl:the fixnum allocated-count))
-					       :element-type '(unsigned-byte 32)))))))
+	    (:include foreign-adjustable-array)
+	    (:constructor make-instance-array
+		(&optional
+		   (allocated-count +draw-list-alloc-size+)
+		   (foreign-type :unsigned-int)
+		   (foreign-type-size (foreign-type-size foreign-type))
+		   (fill-pointer 0)
+		   (bytes (make-array (* (ash foreign-type-size -2)
+					 (cl:the fixnum allocated-count))
+				      :element-type '(unsigned-byte 32)))))))
 
 (defcstruct 2d-vertex
   (oid :unsigned-int)
@@ -208,23 +208,14 @@
         (prog1 fp
           (incf fill-pointer))))))
 
-(defclass instance-list-mixin ()
-  ((array
-    :accessor instance-list-array
-    :initarg :array)
-   (memory
-    :accessor instance-list-memory
-    :initform nil
-    :initarg :memory)
-   (size-aligned
-    :accessor instance-list-size-aligned
-    :initform nil)))
+(defclass instance-list-mixin (device-memory-owner-mixin)
+  ())
 
 (defclass polyline-instance-list-mixin (instance-list-mixin)
   ())
 
 (defmethod instance-list-count ((instance-list polyline-instance-list-mixin))
-  (1- (foreign-array-fill-pointer (instance-list-array instance-list))))
+  (1- (foreign-array-fill-pointer (device-memory-owner-array instance-list))))
 
 (defclass 2d-polyline-instance-list (polyline-instance-list-mixin)
   ((array :initform (make-2d-vertex-instance-array))))
@@ -232,84 +223,5 @@
 (defclass 3d-polyline-instance-list (polyline-instance-list-mixin)
   ((array :initform (make-3d-vertex-instance-array))))
 
-(defun initialize-instance-list-buffer (device instance-list)
-  (let ((array (instance-list-array instance-list)))
 
-    (let ((array-size (* (foreign-array-fill-pointer array)
-			 (foreign-array-foreign-type-size array))))
 
-      (flet ((mmap-buffer (buffer lisp-array size memory-block aligned-size)
-	       (unless (zerop size)
-		 (let ((memory (allocated-memory buffer))
-                       (offset (memory-block-offset memory-block))
-                       (device (vk::device buffer)))
-                   (with-foreign-object (pp-dst :pointer)
-
-                     (check-vk-result (vkMapMemory (h device) (h memory) offset aligned-size 0 pp-dst))
-
-		     (unwind-protect
-			  (let ((p-dst (mem-aref pp-dst :pointer)))
-			    #+sbcl
-			    (sb-sys:with-pinned-objects (lisp-array)
-			      (vk::memcpy p-dst (sb-sys:vector-sap lisp-array) size))
-			    #+allegro
-			    (loop for i from 0 below (/ size 4)
-				  do (setf (mem-aref p-dst :unsigned-int i)
-					   (aref lisp-array i)))
-			    #+ccl
-			    (ccl::%copy-ivector-to-ptr lisp-array 0 p-dst 0 size)
-			    
-			    (with-foreign-object (p-range '(:struct VkMappedMemoryRange))
-			      (zero-struct p-range '(:struct VkMappedMemoryRange))
-			      
-			      (with-foreign-slots ((%vk::sType
-						    %vk::memory
-						    %vk::size
-						    %vk::offset)
-						   p-range (:struct VkMappedMemoryRange))
-				
-				(setf %vk::sType VK_STRUCTURE_TYPE_MAPPED_MEMORY_RANGE
-				      %vk::memory (h memory)
-				      %vk::size aligned-size
-				      %vk::offset offset))
-			      
-			      (check-vk-result (vkFlushMappedMemoryRanges (h device) 1 p-range))))
-			      
-		       (vkUnmapMemory (h device) (h memory)))
-
-		     (values))))))
-
-	(let ((new-size-aligned (aligned-size array-size)))
-
-	  (unless (instance-list-size-aligned instance-list)
-	    (let ((mr (acquire-memory-sized device new-size-aligned VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT)))
-	      (setf (instance-list-memory instance-list) mr)
-	      (sb-ext:finalize instance-list #'(lambda ()
-						 (release-memory mr)
-						 (values))))
-	    (setf (instance-list-size-aligned instance-list) new-size-aligned))
-
-        (unless (zerop array-size)
-          (let* ((old-size-aligned (instance-list-size-aligned instance-list))
-                 (memory-block))
-	    
-            (setq memory-block
-		  (if (> new-size-aligned old-size-aligned)
-		      (if (instance-list-memory instance-list)
-			  (progn (release-memory (instance-list-memory instance-list))
-				 (setf (instance-list-memory instance-list)
-				       (acquire-memory-sized device new-size-aligned VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT)))
-			  (setf (instance-list-memory instance-list)
-				(acquire-memory-sized device new-size-aligned VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT)))
-		      (if (instance-list-memory instance-list)
-			  (instance-list-memory instance-list)
-			  (setf (instance-list-memory instance-list)
-				(acquire-memory-sized device new-size-aligned VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT)))))
-	    
-	    (setf (instance-list-size-aligned instance-list) new-size-aligned)
-	    
-            (mmap-buffer (memory-block-buffer memory-block)
-                         (foreign-array-bytes array) array-size memory-block
-                         new-size-aligned)))))))
-  
-  (values))

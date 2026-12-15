@@ -50,44 +50,17 @@
 	     (:conc-name "TEXT-CMD-")
 	     (:constructor make-text-draw-indexed-cmd
 			   (font draw-list first-idx elem-count vtx-offset
-				 &optional (group nil) (model-mtx nil) (color-override nil) (texture *white-texture*)
-				 (point-size nil) (line-thickness nil) (material nil) (elevation 0) (instance-array nil))))
+			    &optional
+			      (group nil)
+			      (model-mtx nil)
+			      (color-override nil)
+			      (texture *white-texture*)
+			      (point-size nil)
+			      (line-thickness nil)
+			      (material nil)
+			      (elevation 0)
+			      (instance-array nil))))
   (font))
-
-(defclass field-data ()
-  ((coefficient-array
-    :initarg :coefficient-array
-    :accessor field-data-coefficient-array)
-
-   (uploaded-coefficient-array
-    :initform nil
-    :accessor field-data-uploaded-coefficient-array)
-
-   (coefficient-memory-cell
-    :initform (list nil)
-    :accessor field-data-coefficient-memory-cell)
-
-   (reclamation-state
-    :initform nil
-    :accessor field-data-reclamation-state)
-
-   (coefficient-size-aligned
-    :initform 0
-    :accessor field-data-coefficient-size-aligned)
-
-   (polynomial-order
-    :initarg :polynomial-order
-    :accessor field-data-polynomial-order)
-
-   (minimum
-    :initarg :minimum
-    :initform 0.0f0
-    :accessor field-data-minimum)
-
-   (maximum
-    :initarg :maximum
-    :initform 1.0f0
-    :accessor field-data-maximum)))
 
 (defstruct (field-draw-indexed-cmd
             (:include standard-draw-indexed-cmd)

@@ -1177,6 +1177,35 @@
 (setf (immediate-mode-work-function-6 (default-display))
       #'scene-draw-text-test)
 
+(defun make-test-field-color-map (display)
+  (let* ((device (default-logical-device display))
+         (descriptor-pool (default-descriptor-pool device))
+         (sampler (krma-texture-sampler display))
+         (texture-dsl
+           (krma-texture-descriptor-set-layout display))
+         (width 256)
+         (bitmap
+           (make-array (* width 4)
+                       :element-type '(unsigned-byte 8))))
+
+    (dotimes (i width)
+      (let* ((s (/ i 255.0f0))
+             (r (max 0.0f0 (- (* 2.0f0 s) 1.0f0)))
+             (g (- 1.0f0 (abs (- (* 2.0f0 s) 1.0f0))))
+             (b (max 0.0f0 (- 1.0f0 (* 2.0f0 s))))
+             (offset (* i 4)))
+
+        ;; Match the existing bitmap channel ordering.
+        (setf (aref bitmap offset)       (round (* b 255))
+              (aref bitmap (+ offset 1)) (round (* g 255))
+              (aref bitmap (+ offset 2)) (round (* r 255))
+              (aref bitmap (+ offset 3)) 255)))
+
+    (vk::with-command-pool (command-pool device)
+      (make-vulkan-texture
+       device sampler texture-dsl descriptor-pool
+       command-pool 4 bitmap width 1))))
+
 (defparameter *test-field-color-map*
   (make-test-field-color-map (default-display)))
 
