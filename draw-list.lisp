@@ -1121,6 +1121,103 @@
 	  (vector-push-extend cmd cmd-vector)
 	  cmd)))))
 
+(defun %draw-list-draw-field-2d-rectangle-list
+    (2d-draw-list ub32-oid ub32-color sf-elevation seq-vertices)
+  (declare (type field-3d-vertex-draw-list 2d-draw-list))
+  (declare (type (unsigned-byte 32) ub32-oid ub32-color))
+  (declare (type sequence seq-vertices))
+  (when seq-vertices
+    (let* ((index-array (draw-list-index-array 2d-draw-list))
+           (vertex-array (draw-list-vertex-array 2d-draw-list))
+           (first-index (foreign-array-fill-pointer index-array))
+           (vtx-offset (foreign-array-fill-pointer vertex-array))
+           (offset -1))
+      (declare (type (integer -1 #.(- most-positive-fixnum 3))
+                     offset))
+      (with-draw-list-transaction
+          (%draw-list-draw-field-2d-rectangle-list
+           2d-draw-list first-index vtx-offset)
+        (etypecase seq-vertices
+          (list
+           (loop for (x0 y0 u0 v0 x1 y1 u1 v1) on seq-vertices
+                 by #'(lambda (list) (nthcdr 8 list))
+                 do (setq x0 (clampf x0))
+                    (setq y0 (clampf y0))
+                    (setq u0 (clampf u0))
+                    (setq v0 (clampf v0))
+                    (setq x1 (clampf x1))
+                    (setq y1 (clampf y1))
+                    (setq u1 (clampf u1))
+                    (setq v1 (clampf v1))
+                    (setq offset
+                          (textured-3d-vertex-array-push-extend
+                           vertex-array ub32-oid x0 y0 sf-elevation u0 v0 ub32-color))
+                    (textured-3d-vertex-array-push-extend vertex-array ub32-oid x0 y1 sf-elevation u0 v1 ub32-color)
+                    (textured-3d-vertex-array-push-extend vertex-array ub32-oid x1 y1 sf-elevation u1 v1 ub32-color)
+                    (textured-3d-vertex-array-push-extend vertex-array ub32-oid x1 y0 sf-elevation u1 v0 ub32-color)
+                    (index-array-push-extend index-array offset)
+                    (index-array-push-extend index-array (1+ offset))
+                    (index-array-push-extend index-array (+ 2 offset))
+                    (index-array-push-extend index-array offset)
+                    (index-array-push-extend index-array (+ 2 offset))
+                    (index-array-push-extend index-array (+ 3 offset)))))
+        (assert (>= (foreign-array-fill-pointer vertex-array)
+                    (+ vtx-offset 4)))
+        (values)))))
+
+
+(defun %draw-list-add-field-2d-rectangle-list
+    (2d-draw-list cmd-vector ub32-oid atom-group model-mtx
+     texture ub32-color field-data sf-elevation seq-vertices)
+  (declare (type 3d-vertex-draw-list-mixin 2d-draw-list))
+  (declare (type (unsigned-byte 32) ub32-oid ub32-color))
+  (declare (type field-data field-data))
+  (declare (type sequence seq-vertices))
+  (when seq-vertices
+    (let* ((index-array (draw-list-index-array 2d-draw-list))
+           (vertex-array (draw-list-vertex-array 2d-draw-list))
+           (vtx-offset (foreign-array-fill-pointer vertex-array))
+           (first-index (foreign-array-fill-pointer index-array))
+           (elem-count 0))
+      (declare (type fixnum elem-count))
+      (with-draw-list-transaction
+          (%draw-list-add-field-2d-rectangle-list
+           2d-draw-list first-index vtx-offset)
+        (etypecase seq-vertices
+          (list
+           (loop for (x0 y0 u0 v0 x1 y1 u1 v1) on seq-vertices
+                 by #'(lambda (list) (nthcdr 8 list))
+                 for i from 0 by 4 below #.(- most-positive-fixnum 3)
+                 do (setq x0 (clampf x0))
+                    (setq y0 (clampf y0))
+                    (setq u0 (clampf u0))
+                    (setq v0 (clampf v0))
+                    (setq x1 (clampf x1))
+                    (setq y1 (clampf y1))
+                    (setq u1 (clampf u1))
+                    (setq v1 (clampf v1))
+                    (textured-3d-vertex-array-push-extend vertex-array ub32-oid x0 y0 sf-elevation u0 v0 ub32-color)
+                    (textured-3d-vertex-array-push-extend vertex-array ub32-oid x0 y1 sf-elevation u0 v1 ub32-color)
+                    (textured-3d-vertex-array-push-extend vertex-array ub32-oid x1 y1 sf-elevation u1 v1 ub32-color)
+                    (textured-3d-vertex-array-push-extend vertex-array ub32-oid x1 y0 sf-elevation u1 v0 ub32-color)
+                    (index-array-push-extend index-array i)
+                    (index-array-push-extend index-array (1+ i))
+                    (index-array-push-extend index-array (+ 2 i))
+                    (index-array-push-extend index-array i)
+                    (index-array-push-extend index-array (+ 2 i))
+                    (index-array-push-extend index-array (+ 3 i))
+                    (incf elem-count 6))))
+        (assert (>= (foreign-array-fill-pointer vertex-array)
+                    (+ vtx-offset 4)))
+        (let ((cmd (make-field-draw-indexed-cmd
+                    field-data
+                    2d-draw-list
+                    first-index elem-count vtx-offset
+                    atom-group model-mtx
+                    nil texture nil nil nil sf-elevation)))
+          (vector-push-extend cmd cmd-vector)
+          cmd)))))
+
 
 (defun %draw-list-draw-filled-2d-convex-polygon (2d-draw-list ub32-oid ub32-color sf-elevation seq-vertices)
   (declare (type 3d-vertex-draw-list-mixin 2d-draw-list))

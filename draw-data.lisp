@@ -978,6 +978,68 @@
       (%draw-list-draw-textured-2d-rectangle-list draw-list ub32-oid ub32-color sf-elevation vertices))
     (values)))
 
+(defun %draw-data-add-field-2d-rectangle-list-primitive
+    (draw-data handle ub32-oid atom-group model-mtx
+     texture ub32-color field-data sf-elevation vertices)
+  (declare (type retained-mode-draw-data draw-data))
+  (setf (gethash handle (rm-draw-data-handle-hash-table draw-data))
+        (with-next-draw-list
+            (draw-list cmd-vector
+             (rm-draw-data-2d-triangle-list-draw-list draw-data)
+             (make-instance '3d-vertex-draw-list))
+          (%draw-list-add-field-2d-rectangle-list
+           draw-list cmd-vector ub32-oid atom-group
+           model-mtx texture ub32-color field-data
+           sf-elevation vertices)))
+  (values))
+
+
+(defun %draw-data-add-field-2d-rectangle-list
+    (draw-data ub32-oid atom-group texture ub32-color
+     field-data sf-elevation vertices)
+  (declare (type retained-mode-draw-data draw-data))
+  (let* ((draw-list-table
+           (draw-data-2d-field-triangle-list-draw-list-table draw-data))
+         (group-hash-table
+           (draw-data-group-hash-table draw-data))
+         (key (list atom-group texture field-data))
+         (initargs
+           (list :texture texture
+                 :field-data field-data
+                 :group (or (gethash atom-group group-hash-table)
+                            (setf (gethash atom-group group-hash-table)
+                                  (make-group atom-group))))))
+    (with-next-draw-list
+        (draw-list ignore
+         (gethash key draw-list-table)
+         (apply #'make-instance 'field-3d-vertex-draw-list initargs))
+      (%draw-list-draw-field-2d-rectangle-list
+       draw-list ub32-oid ub32-color sf-elevation vertices))
+    (values)))
+
+
+(defun %draw-data-draw-field-2d-rectangle-list
+    (draw-data ub32-oid atom-group texture ub32-color
+     field-data sf-elevation vertices)
+  (declare (type immediate-mode-draw-data draw-data))
+  (let* ((draw-list-table
+           (draw-data-2d-field-triangle-list-draw-list-table draw-data))
+         (group-hash-table
+           (draw-data-group-hash-table draw-data))
+         (key (list atom-group texture field-data))
+         (initargs
+           (list :texture texture
+                 :field-data field-data
+                 :group (or (gethash atom-group group-hash-table)
+                            (setf (gethash atom-group group-hash-table)
+                                  (make-group atom-group))))))
+    (with-next-draw-list
+        (draw-list ignore
+         (gethash key draw-list-table)
+         (apply #'make-instance 'field-3d-vertex-draw-list initargs))
+      (%draw-list-draw-field-2d-rectangle-list
+       draw-list ub32-oid ub32-color sf-elevation vertices))
+    (values)))
 
 (defun %draw-data-add-filled-2d-convex-polygon-primitive (draw-data handle ub32-oid atom-group model-mtx ub32-color sf-elevation vertices)
   (declare (type retained-mode-draw-data draw-data))

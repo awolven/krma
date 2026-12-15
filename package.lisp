@@ -411,6 +411,10 @@
            #:scene-add-textured-2d-rectangle-list           
            #:scene-draw-textured-2d-rectangle-list
 
+	   #:scene-add-field-2d-rectangle-list-primitive
+	   #:scene-add-field-2d-rectangle-list
+	   #:scene-draw-field-2d-rectangle-list
+
 	   #:scene-add-textured-2d-triangle-list-primitive
 	   #:scene-add-textured-2d-triangle-list
 	   #:scene-draw-textured-2d-triangle-list

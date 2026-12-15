@@ -1094,6 +1094,73 @@ render thread. Effects last only for the current frame."
   (%draw-data-draw-textured-2d-rectangle-list
    (im-draw-data scene) object-id group texture (canonicalize-color color) (clampf elevation) vertices))
 
+(defun scene-add-field-2d-rectangle-list-primitive
+    (scene group model-matrix texture color field-data vertices
+     &optional (object-id 0) (elevation 0))
+  "Retained-mode function, returns a handle for a 2d scalar
+field rectangle list primitive. Vertices are supplied as a flat
+list of x0, y0, u0, v0, x1, y1, u1 and v1 components for each
+rectangle, specifying opposite corners and their corresponding
+parametric coordinates. Texture supplies the field color map.
+Dispatches actual work to the render thread."
+  (declare (type krma-essential-scene-mixin scene))
+  (declare (type sequence vertices))
+  (declare (type (or 3dm.f::mat4 3dm.d::mat4 3dm.rat::mat4 null) model-matrix))
+  (declare (type (unsigned-byte 32) object-id))
+  (declare (type atom group))
+  (declare (type field-data field-data))
+  (setq color (canonicalize-color color))
+  (setq elevation (clampf elevation))
+  (rm-dispatch-to-render-thread-with-handle (scene draw-data handle)
+    (%draw-data-add-field-2d-rectangle-list-primitive
+     draw-data handle object-id group
+     (when model-matrix (mcopy-mat4-to-single-float model-matrix))
+     texture color field-data elevation vertices)))
+
+
+(defun scene-add-field-2d-rectangle-list
+    (scene group texture color field-data vertices
+     &optional (object-id 0) (elevation 0))
+  "Retained-mode function, adds a 2d scalar field rectangle list
+to the draw-lists. Vertices are supplied as a flat list of
+x0, y0, u0, v0, x1, y1, u1 and v1 components for each rectangle,
+specifying opposite corners and their corresponding parametric
+coordinates. Texture supplies the field color map.
+Dispatches actual work to the render thread.
+To delete the rectangle list, delete the entire group."
+  (declare (type krma-essential-scene-mixin scene))
+  (declare (type sequence vertices))
+  (declare (type (unsigned-byte 32) object-id))
+  (declare (type (and atom t) group))
+  (declare (type field-data field-data))
+  (setq color (canonicalize-color color))
+  (setq elevation (clampf elevation))
+  (rm-dispatch-to-render-thread (scene draw-data)
+    (%draw-data-add-field-2d-rectangle-list
+     draw-data object-id group texture color
+     field-data elevation vertices)))
+
+
+(defun scene-draw-field-2d-rectangle-list
+    (scene group texture color field-data vertices
+     &optional (object-id 0) (elevation 0))
+  "Immediate-mode function, draws a 2d scalar field rectangle
+list. Vertices are supplied as a flat list of x0, y0, u0, v0,
+x1, y1, u1 and v1 components for each rectangle, specifying
+opposite corners and their corresponding parametric coordinates.
+Texture supplies the field color map.
+Performs work in the current thread, which should be the
+render thread. Effects last only for the current frame."
+  (declare (type krma-essential-scene-mixin scene))
+  (declare (type sequence vertices))
+  (declare (type (unsigned-byte 32) object-id))
+  (declare (type (and atom t) group))
+  (declare (type field-data field-data))
+  (%draw-data-draw-field-2d-rectangle-list
+   (im-draw-data scene) object-id group texture
+   (canonicalize-color color) field-data
+   (clampf elevation) vertices))
+
 ;; filled-2d-convex-polygon
 (defun scene-add-filled-2d-convex-polygon-primitive (scene group model-matrix color vertices &optional (object-id 0) (elevation 0))
   "Retained-mode function, returns a handle for a filled 2d convex polygon primitive.  Required arguments: scene must be of type krma-essential-scene-mixin, group must be an atom, possibly nil (meaning not associated with a group), model-matrix must either be a 3dm:mat4 or nil (nil effectively means identity), color can either be a 4 component vector who's elements are real numbers between zero and one, or a 32 bit unsigned integer, vertices must be of the form (list x0 y0 x1 y1 ... xn yn)  where each successive x and y are the vertices of the polygon, and must be real numbers.  There must be at least three x, y pairs in vertices.  Dispatches actual work to render thread.  To delete the polygon, you must delete the primitive using the handle or delete the entire group, if any."
