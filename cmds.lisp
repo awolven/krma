@@ -83,30 +83,3 @@
                    (instance-array nil))))
   (field-data nil :type field-data))
 
-;; this is probably deprecated. check.
-(defun %reinstance-cmd-1 (cmd new-draw-list first-idx elem-count vtx-offset
-			  &key
-			    (group (cmd-group cmd))
-			    (model-mtx (cmd-model-mtx cmd))
-			    (ub32-color-override (cmd-color-override cmd))
-			    (texture (cmd-texture cmd))
-			    (material (cmd-material cmd))
-			    (sf-point-size (cmd-point-size cmd))
-			    (sf-line-thickness (cmd-line-thickness cmd))
-			    (elevation (cmd-elevation cmd)))
-  (let ((cmd (apply (etypecase cmd
-		      (text-draw-indexed-cmd #'make-text-draw-indexed-cmd)
-		      (standard-draw-indexed-cmd #'make-standard-draw-indexed-cmd))
-		    (append (when (typep cmd 'text-draw-indexed-cmd)
-			      (list (text-cmd-font cmd)))
-			    (list new-draw-list
-				  first-idx elem-count vtx-offset
-				  group (when model-mtx (mcopy model-mtx))
-				  ub32-color-override
-				  texture
-				  sf-point-size
-				  sf-line-thickness
-				  material
-				  elevation)))))
-    (vector-push-extend cmd (draw-list-cmd-vector new-draw-list))
-    cmd))

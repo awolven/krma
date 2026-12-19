@@ -331,8 +331,8 @@
   (declare (type 3d-vertex-draw-list-mixin 2d-draw-list))
   (declare (type (unsigned-byte 32) ub32-color))
   (declare (type single-float sf-x0 sf-y0 sf-x1 sf-y1))
-  (%draw-list-add-2d-polyline 2d-draw-list cmd-vector handle ub32-oid atom-group model-mtx t sf-line-thickness sf-elevation
-			      ub32-color (list sf-x0 sf-y0 sf-x0 sf-y1 sf-x1 sf-y1 sf-x1 sf-y0)))
+  (%draw-list-add-2d-polyline 2d-draw-list cmd-vector handle ub32-oid atom-group model-mtx t sf-line-thickness ub32-color
+			      sf-elevation (list sf-x0 sf-y0 sf-x0 sf-y1 sf-x1 sf-y1 sf-x1 sf-y0)))
 
 ;; the argument `seq-vertices' is a cl sequence of x y color ... repeating
 (defun %draw-list-draw-multicolor-2d-polyline (2d-draw-list ub32-oid bool-closed? sf-elevation seq-vertices)
@@ -946,8 +946,8 @@
 		  first-index (* 3 (- number-of-vertices 2)) vtx-offset
 		  handle atom-group model-mtx
 		  nil *white-texture* nil nil nil)))
-        (vector-push-extend cmd cmd-vector)
-        cmd))))
+	(vector-push-extend cmd cmd-vector)
+	cmd))))
 
 
 (defun %draw-list-draw-filled-2d-rectangle-list (2d-draw-list ub32-oid ub32-color sf-elevation seq-vertices)
@@ -1352,8 +1352,8 @@
 		  first-index (* 3 (- number-of-vertices 2)) vtx-offset
 		  handle atom-group model-mtx
 		  nil *white-texture* nil nil nil)))
-        (vector-push-extend cmd cmd-vector)
-        cmd))))
+	(vector-push-extend cmd cmd-vector)
+	cmd))))
 
 
 (defun %draw-list-draw-filled-3d-triangle-list-with-normals (3d-draw-list ub32-oid ub32-color seq-vertices)

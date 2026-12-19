@@ -538,6 +538,8 @@
   (setf (pipeline-store-2d-line-strip-pipeline pipeline-store) nil)
   (setf (pipeline-store-2d-line-list-pipeline pipeline-store) nil)
   (setf (pipeline-store-2d-point-list-pipeline pipeline-store) nil)
+  (setf (pipeline-store-2d-field-triangle-list-pipeline pipeline-store) nil)
+  (setf (pipeline-store-3d-field-triangle-list-pipeline pipeline-store) nil)
   t)
 
 (defun force-shader-reload (&optional (display (clui:default-display)))

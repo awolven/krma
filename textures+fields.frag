@@ -185,12 +185,15 @@ void main () {
     
     break;
   }
-
   case 4:
-    outColor = fragColor *
-      fieldTexel(fragTexCoord, 0u);
-    break;
-    
+    {
+      uint order = uint(pc.polynomialOrder);
+      uint stride = (order + 1u) * (order + 2u) / 2u;
+      uint offset = uint(gl_PrimitiveID) * stride;
+      
+      outColor = fragColor * fieldTexel(fragTexCoord, offset);
+      break;
+    }
   default:
     outColor = fragColor;
     break;

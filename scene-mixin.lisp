@@ -1023,9 +1023,11 @@ render thread. Effects last only for the current frame."
   (declare (type (and atom t) group))
   (let ((draw-data (im-draw-data scene)))
     (declare (type immediate-mode-draw-data draw-data))
-    (let ((draw-list (draw-data-2d-triangle-strip-draw-list draw-data)))
-      ;; we add the primitive/cmd without a handle:
-      (%draw-list-add-filled-2d-triangle-strip draw-list object-id group nil (canonicalize-color color) (clampf elevation) vertices))))
+    ;; we add the primitive/cmd without a handle:
+    (with-next-draw-list (draw-list cmd-vector
+				    (draw-data-2d-triangle-strip-draw-list draw-data)
+				    (make-instance '3d-vertex-draw-list))
+      (%draw-list-add-filled-2d-triangle-strip draw-list cmd-vector nil object-id group nil (canonicalize-color color) (clampf elevation) vertices))))
 
 ;; filled-2d-rectangle-list
 (defun scene-add-filled-2d-rectangle-list-primitive (scene group model-matrix color vertices &optional (object-id 0) (elevation 0))
@@ -1365,10 +1367,12 @@ render thread. Effects last only for the current frame."
   (declare (type (and atom t) group))
   (let ((draw-data (im-draw-data scene)))
     (declare (type immediate-mode-draw-data draw-data))
-    (let ((draw-list (draw-data-3d-triangle-strip-with-normals-draw-list draw-data)))
-      ;; we add the primitive/cmd without a handle:
+    ;; we add the primitive/cmd without a handle:
+    (with-next-draw-list (draw-list cmd-vector
+				    (draw-data-3d-triangle-strip-with-normals-draw-list draw-data)
+				    (make-instance '3d-vertex-with-normal-draw-list))
       (%draw-list-add-filled-3d-triangle-strip-with-normals
-       draw-list object-id group nil (canonicalize-color color) vertices nil))))
+       draw-list cmd-vector nil object-id group nil (canonicalize-color color) vertices nil))))
 
 ;; filled-3d-convex-polygon-diffuse
 (defun scene-add-filled-3d-convex-polygon-primitive-diffuse (scene group model-matrix color vertices material &optional (object-id 0))
@@ -2442,15 +2446,5 @@ thread. Effects last only for the current frame."
       (do-sort 2d-line-list-draw-list)
       (do-sort 2d-triangle-list-draw-list)
       (do-sort 2d-triangle-list-draw-list-for-text))))
-	       
-(defun delete-all-from-scene (scene)
-  (rm-dispatch-to-render-thread (scene draw-data)
-    (let ((dl1 (rm-draw-data-2d-triangle-list-draw-list draw-data))
-	  (dl2 (rm-draw-data-2d-line-list-draw-list draw-data)))
-      (flet ((d (d)
-	       (setf (draw-list-needs-compaction? d) nil)
-	       (setf (fill-pointer (draw-list-cmd-vector d)) 0)
-	       (setf (foreign-array-fill-pointer (draw-list-index-array d)) 0)
-	       (setf (foreign-array-fill-pointer (draw-list-vertex-array d)) 0)))
-	(d dl1)
-	(d dl2)))))
+
+
