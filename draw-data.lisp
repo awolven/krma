@@ -203,7 +203,7 @@
 	     cmd-vector
 	     (rm-draw-data-2d-point-list-draw-list draw-data)
 	     (make-instance (load-time-value (find-class '3d-vertex-draw-list))))
-	  (%draw-list-add-2d-point draw-list cmd-vector ub32-oid atom-group model-mtx sf-point-size ub32-color sf-elevation sf-x sf-y)))
+	  (%draw-list-add-2d-point draw-list cmd-vector handle ub32-oid atom-group model-mtx sf-point-size ub32-color sf-elevation sf-x sf-y)))
   (values))
 
 (defun %draw-data-add-2d-point (draw-data ub32-oid atom-group sf-point-size ub32-color sf-elevation sf-x sf-y)
@@ -253,7 +253,7 @@
 	     cmd-vector
 	     (rm-draw-data-3d-point-list-draw-list draw-data)
 	     (make-instance (load-time-value (find-class '3d-vertex-draw-list))))
-	  (%draw-list-add-3d-point draw-list cmd-vector ub32-oid atom-group model-mtx sf-point-size ub32-color sf-x sf-y sf-z)))
+	  (%draw-list-add-3d-point draw-list cmd-vector handle ub32-oid atom-group model-mtx sf-point-size ub32-color sf-x sf-y sf-z)))
   (values))
 
 
@@ -302,7 +302,7 @@
 	     cmd-vector
 	     (rm-draw-data-2d-line-list-draw-list draw-data)
 	     (make-instance (load-time-value (find-class '3d-vertex-draw-list))))
-	  (%draw-list-add-2d-line draw-list cmd-vector ub32-oid atom-group model-mtx sf-line-thickness ub32-color sf-elevation sf-x0 sf-y0 sf-x1 sf-y1)))
+	  (%draw-list-add-2d-line draw-list cmd-vector handle ub32-oid atom-group model-mtx sf-line-thickness ub32-color sf-elevation sf-x0 sf-y0 sf-x1 sf-y1)))
   (values))
 
 (defun %draw-data-add-2d-line
@@ -348,7 +348,7 @@
 	(with-next-draw-list (draw-list cmd-vector
 					(rm-draw-data-3d-line-list-draw-list draw-data)
 					(make-instance (load-time-value (find-class '3d-vertex-draw-list))))
-	  (%draw-list-add-3d-line draw-list cmd-vector ub32-oid atom-group model-mtx sf-line-thickness ub32-color
+	  (%draw-list-add-3d-line draw-list cmd-vector handle ub32-oid atom-group model-mtx sf-line-thickness ub32-color
 				  sf-x0 sf-y0 sf-z0 sf-x1 sf-y1 sf-z1)))
   (values))
 
@@ -393,7 +393,7 @@
 	(with-next-draw-list (draw-list cmd-vector
 					(rm-draw-data-2d-line-strip-draw-list draw-data)
 					(make-instance '3d-vertex-draw-list))
-	  (%draw-list-add-2d-polyline draw-list cmd-vector ub32-oid atom-group model-mtx t sf-line-thickness ub32-color sf-elevation
+	  (%draw-list-add-2d-polyline draw-list cmd-vector handle ub32-oid atom-group model-mtx t sf-line-thickness ub32-color sf-elevation
 				      (list sf-x0 sf-y0 sf-x1 sf-y1 sf-x2 sf-y2))))
   (values))
 
@@ -405,7 +405,7 @@
 	(with-next-draw-list (draw-list cmd-vector
 					(rm-draw-data-2d-line-strip-draw-list draw-data) (make-instance '3d-vertex-draw-list))
 	  (%draw-list-add-multicolor-2d-polyline
-	   draw-list cmd-vector ub32-oid atom-group model-mtx bool-closed? sf-line-thickness sf-elevation seq-vertices)))
+	   draw-list cmd-vector handle ub32-oid atom-group model-mtx bool-closed? sf-line-thickness sf-elevation seq-vertices)))
   (values))
 
 
@@ -460,7 +460,7 @@
       (let* ((cmd (with-next-draw-list (draw-list cmd-vector
 						  (rm-draw-data-2d-instanced-line-draw-list draw-data)
 						  (make-instance '3d-vertex-draw-list))
-		    (%draw-list-add-filled-2d-triangle-list draw-list cmd-vector ub32-oid atom-group model-mtx #xffffffff sf-elevation
+		    (%draw-list-add-filled-2d-triangle-list draw-list cmd-vector handle ub32-oid atom-group model-mtx #xffffffff sf-elevation
 							    (list 0.0f0 -0.5f0
 								  1.0f0 -0.5f0
 								  1.0f0  0.5f0
@@ -511,7 +511,7 @@
 						  (rm-draw-data-3d-instanced-tube-draw-list draw-data)
 						  (make-instance '3d-vertex-draw-list))
 		    (%draw-list-add-filled-3d-triangle-strip  
-		     draw-list cmd-vector ub32-oid atom-group model-mtx ub32-color
+		     draw-list cmd-vector handle ub32-oid atom-group model-mtx ub32-color
 		     (list 0.0f0 -0.5f0 0.0f0
 			   0.0f0 -0.5f0 1.0f0
 			   0.0f0  0.5f0 1.0f0
@@ -562,7 +562,7 @@
 						  (draw-data-fg-3d-instanced-line-draw-list draw-data)
 						  (make-instance '3d-vertex-draw-list))
 		    (%draw-list-add-filled-3d-triangle-strip 
-		     draw-list cmd-vector ub32-oid atom-group nil ub32-color
+		     draw-list cmd-vector nil ub32-oid atom-group nil ub32-color
 		     (list 0.0f0 -0.5f0 0.0f0
 			   0.0f0 -0.5f0 1.0f0
 			   0.0f0  0.5f0 1.0f0
@@ -598,7 +598,7 @@
   (setf (gethash handle (rm-draw-data-handle-hash-table draw-data))
 	(with-next-draw-list (draw-list cmd-vector (rm-draw-data-2d-line-strip-draw-list draw-data) (make-instance '3d-vertex-draw-list))
 	  (%draw-list-add-2d-polyline
-	   draw-list cmd-vector ub32-oid atom-group model-mtx closed? sf-line-thickness ub32-color sf-elevation seq-vertices)))
+	   draw-list cmd-vector handle ub32-oid atom-group model-mtx closed? sf-line-thickness ub32-color sf-elevation seq-vertices)))
   (values))
 
 
@@ -638,7 +638,7 @@
   (setf (gethash handle (rm-draw-data-handle-hash-table draw-data))
 	(with-next-draw-list (draw-list cmd-vector (rm-draw-data-2d-line-strip-draw-list draw-data) (make-instance '3d-vertex-draw-list))
 	  (%draw-list-add-2d-circular-arc
-	   draw-list cmd-vector ub32-oid atom-group model-mtx
+	   draw-list cmd-vector handle ub32-oid atom-group model-mtx
 	   closed? sf-line-thickness ub32-color sf-elevation
 	   center-x center-y radius start-angle end-angle
 	   number-of-segments)))
@@ -689,7 +689,7 @@
   (setf (gethash handle (rm-draw-data-handle-hash-table draw-data))
 	(with-next-draw-list (draw-list cmd-vector (rm-draw-data-2d-line-strip-draw-list draw-data) (make-instance '3d-vertex-draw-list))
 	  (%draw-list-add-2d-circle
-	   draw-list cmd-vector ub32-oid atom-group model-mtx sf-line-thickness ub32-color sf-elevation
+	   draw-list cmd-vector handle ub32-oid atom-group model-mtx sf-line-thickness ub32-color sf-elevation
 	   center-x center-y radius
 	   number-of-segments)))
   (values))
@@ -730,7 +730,7 @@
   (setf (gethash handle (rm-draw-data-handle-hash-table draw-data))
 	(with-next-draw-list (draw-list cmd-vector (rm-draw-data-3d-line-strip-draw-list draw-data) (make-instance '3d-vertex-draw-list))
 	  (%draw-list-add-multicolor-3d-polyline
-	   draw-list cmd-vector ub32-oid atom-group model-mtx closed? sf-line-thickness vertices)))
+	   draw-list cmd-vector handle ub32-oid atom-group model-mtx closed? sf-line-thickness vertices)))
   (values))
 
 
@@ -767,7 +767,7 @@
   (setf (gethash handle (rm-draw-data-handle-hash-table draw-data))
 	(with-next-draw-list (draw-list cmd-vector (rm-draw-data-3d-line-strip-draw-list draw-data) (make-instance '3d-vertex-draw-list))
 	  (%draw-list-add-3d-polyline
-	   draw-list cmd-vector ub32-oid atom-group
+	   draw-list cmd-vector handle ub32-oid atom-group
 	   model-mtx closed? line-thickness color vertices)))
   (values))
 
@@ -804,7 +804,7 @@
   (declare (type retained-mode-draw-data draw-data))
   (setf (gethash handle (rm-draw-data-handle-hash-table draw-data))
 	(with-next-draw-list (draw-list cmd-vector (rm-draw-data-2d-triangle-list-draw-list draw-data) (make-instance '3d-vertex-draw-list))
-	  (%draw-list-add-filled-2d-triangle-list draw-list cmd-vector ub32-oid atom-group model-mtx color sf-elevation vertices)))
+	  (%draw-list-add-filled-2d-triangle-list draw-list cmd-vector handle ub32-oid atom-group model-mtx color sf-elevation vertices)))
   (values))
 
 
@@ -831,7 +831,7 @@
              (rm-draw-data-2d-triangle-list-draw-list draw-data)
              (make-instance '3d-vertex-draw-list))
           (%draw-list-add-field-2d-triangle-list
-           draw-list cmd-vector ub32-oid atom-group
+           draw-list cmd-vector handle ub32-oid atom-group
            model-mtx texture ub32-color field-data
            sf-elevation vertices)))
   (values))
@@ -903,7 +903,7 @@
   (declare (type retained-mode-draw-data draw-data))
   (setf (gethash handle (rm-draw-data-handle-hash-table draw-data))
 	(with-next-draw-list (draw-list cmd-vector (rm-draw-data-2d-triangle-strip-draw-list draw-data) (make-instance '3d-vertex-draw-list))
-	  (%draw-list-add-filled-2d-triangle-strip draw-list cmd-vector ub32-oid atom-group model-mtx ub32-color sf-elevation vertices)))
+	  (%draw-list-add-filled-2d-triangle-strip draw-list cmd-vector handle ub32-oid atom-group model-mtx ub32-color sf-elevation vertices)))
   (values))
 
 
@@ -911,7 +911,7 @@
   (declare (type retained-mode-draw-data draw-data))
   (setf (gethash handle (rm-draw-data-handle-hash-table draw-data))
 	(with-next-draw-list (draw-list cmd-vector (rm-draw-data-2d-triangle-list-draw-list draw-data) (make-instance '3d-vertex-draw-list))
-	  (%draw-list-add-filled-2d-rectangle-list draw-list cmd-vector ub32-oid atom-group model-mtx ub32-color sf-elevation vertices)))
+	  (%draw-list-add-filled-2d-rectangle-list draw-list cmd-vector handle ub32-oid atom-group model-mtx ub32-color sf-elevation vertices)))
   (values))
 
 
@@ -947,7 +947,7 @@
   (declare (type retained-mode-draw-data draw-data))
   (setf (gethash handle (rm-draw-data-handle-hash-table draw-data))
 	(with-next-draw-list (draw-list cmd-vector (rm-draw-data-2d-triangle-list-draw-list draw-data) (make-instance '3d-vertex-draw-list))
-	  (%draw-list-add-textured-2d-rectangle-list draw-list cmd-vector ub32-oid atom-group model-mtx texture ub32-color sf-elevation vertices)))
+	  (%draw-list-add-textured-2d-rectangle-list draw-list cmd-vector handle ub32-oid atom-group model-mtx texture ub32-color sf-elevation vertices)))
   (values))
 
 
@@ -988,9 +988,9 @@
              (rm-draw-data-2d-triangle-list-draw-list draw-data)
              (make-instance '3d-vertex-draw-list))
           (%draw-list-add-field-2d-rectangle-list
-           draw-list cmd-vector ub32-oid atom-group
-           model-mtx texture ub32-color field-data
-           sf-elevation vertices)))
+           draw-list cmd-vector handle ub32-oid
+	   atom-group model-mtx texture ub32-color
+	   field-data sf-elevation vertices)))
   (values))
 
 
@@ -1046,7 +1046,7 @@
   (setf (gethash handle (rm-draw-data-handle-hash-table draw-data))
 	(with-next-draw-list (draw-list cmd-vector (rm-draw-data-2d-triangle-list-draw-list draw-data) (make-instance '3d-vertex-draw-list))
 	  (%draw-list-add-filled-2d-convex-polygon
-	   draw-list cmd-vector ub32-oid atom-group
+	   draw-list cmd-vector handle ub32-oid atom-group
 	   model-mtx ub32-color sf-elevation vertices)))
   (values))
 
@@ -1084,7 +1084,7 @@
   (setf (gethash handle (rm-draw-data-handle-hash-table draw-data))
 	(with-next-draw-list (draw-list cmd-vector (rm-draw-data-3d-triangle-list-draw-list draw-data) (make-instance '3d-vertex-draw-list))
 	  (%draw-list-add-filled-3d-convex-polygon
-	   draw-list cmd-vector ub32-oid atom-group
+	   draw-list cmd-vector handle ub32-oid atom-group
 	   model-mtx ub32-color vertices)))
   (values))
 
@@ -1122,7 +1122,7 @@
   (setf (gethash handle (rm-draw-data-handle-hash-table draw-data))
 	(with-next-draw-list (draw-list cmd-vector (rm-draw-data-3d-triangle-list-draw-list draw-data) (make-instance '3d-vertex-draw-list))
 	  (%draw-list-add-multicolor-3d-convex-polygon
-	   draw-list cmd-vector ub32-oid atom-group
+	   draw-list cmd-vector handle ub32-oid atom-group
 	   model-mtx vertices)))
   (values))
 
@@ -1164,7 +1164,7 @@
 			      (rm-draw-data-3d-triangle-list-with-normals-draw-list draw-data)
 			      (make-instance '3d-vertex-with-normal-draw-list))
 	  (%draw-list-add-filled-3d-convex-polygon-with-normals
-	   draw-list cmd-vector ub32-oid atom-group
+	   draw-list cmd-vector handle ub32-oid atom-group
 	   model-mtx ub32-color vertices material)))
   (values))
 
@@ -1204,7 +1204,7 @@
 	(with-next-draw-list (draw-list cmd-vector (rm-draw-data-3d-triangle-list-with-normals-draw-list draw-data)
 					(make-instance '3d-vertex-with-normal-draw-list))
 	  (%draw-list-add-multicolor-3d-convex-polygon-with-normals
-	   draw-list cmd-vector ub32-oid atom-group model-mtx vertices material)))
+	   draw-list cmd-vector handle ub32-oid atom-group model-mtx vertices material)))
   (values))
 
 
@@ -1240,7 +1240,7 @@
   (declare (type retained-mode-draw-data draw-data))
   (setf (gethash handle (rm-draw-data-handle-hash-table draw-data))
 	(with-next-draw-list (draw-list cmd-vector (rm-draw-data-3d-triangle-list-draw-list draw-data) (make-instance '3d-vertex-draw-list))
-	  (%draw-list-add-filled-3d-triangle-list draw-list cmd-vector ub32-oid atom-group model-mtx ub32-color vertices)))
+	  (%draw-list-add-filled-3d-triangle-list draw-list cmd-vector handle ub32-oid atom-group model-mtx ub32-color vertices)))
   (values))
 
 
@@ -1278,7 +1278,7 @@
   (declare (type retained-mode-draw-data draw-data))
   (setf (gethash handle (rm-draw-data-handle-hash-table draw-data))
 	(with-next-draw-list (draw-list cmd-vector (rm-draw-data-3d-triangle-strip-draw-list draw-data) (make-instance '3d-vertex-draw-list))
-	  (%draw-list-add-filled-3d-triangle-strip draw-list cmd-vector ub32-oid atom-group model-mtx ub32-color vertices)))
+	  (%draw-list-add-filled-3d-triangle-strip draw-list cmd-vector handle ub32-oid atom-group model-mtx ub32-color vertices)))
   (values))
 
 
@@ -1291,7 +1291,7 @@
 					(rm-draw-data-3d-triangle-list-with-normals-draw-list draw-data)
 					(make-instance '3d-vertex-with-normal-draw-list))
 	  (%draw-list-add-filled-3d-triangle-list-with-normals
-	   draw-list cmd-vector ub32-oid
+	   draw-list cmd-vector handle ub32-oid
 	   atom-group model-mtx ub32-color vertices material)))
   (values))
 
@@ -1332,8 +1332,8 @@
 					(rm-draw-data-3d-triangle-list-with-normals-draw-list draw-data)
 					(make-instance '3d-vertex-with-normal-draw-list))
 	  (%draw-list-add-multicolor-3d-triangle-list-with-normals
-	   draw-list cmd-vector ub32-oid atom-group
-	   model-mtx vertices material)))
+	   draw-list cmd-vector handle ub32-oid
+	   atom-group model-mtx vertices material)))
   (values))
 
 
@@ -1374,7 +1374,7 @@
 					(rm-draw-data-3d-triangle-strip-with-normals-draw-list draw-data)
 					(make-instance '3d-vertex-with-normal-draw-list))
 	  (%draw-list-add-filled-3d-triangle-strip-with-normals
-	   draw-list cmd-vector ub32-oid atom-group
+	   draw-list cmd-vector handle ub32-oid atom-group
 	   model-mtx ub32-color vertices material)))
   (values))
 
@@ -1386,8 +1386,8 @@
 					(rm-draw-data-3d-triangle-list-draw-list draw-data)
 					(make-instance '3d-vertex-draw-list))
 	  (%draw-list-add-textured-3d-triangle-list
-	   draw-list cmd-vector ub32-oid atom-group
-	   model-mtx texture ub32-color vertices)))
+	   draw-list cmd-vector handle ub32-oid
+	   atom-group model-mtx texture ub32-color vertices)))
   (values))
 
 
@@ -1428,7 +1428,7 @@
              (rm-draw-data-3d-triangle-list-draw-list draw-data)
              (make-instance '3d-vertex-draw-list))
           (%draw-list-add-field-3d-triangle-list
-           draw-list cmd-vector ub32-oid atom-group
+           draw-list cmd-vector handle ub32-oid atom-group
            model-mtx texture ub32-color field-data vertices)))
   (values))
 
@@ -1488,7 +1488,7 @@
 					(rm-draw-data-3d-triangle-list-with-normals-draw-list draw-data)
 					(make-instance '3d-vertex-with-normal-draw-list))
 	  (%draw-list-add-filled-sphere
-	   draw-list cmd-vector ub32-oid atom-group model-mtx ub32-color origin-x origin-y origin-z radius resolution material)))
+	   draw-list cmd-vector handle ub32-oid atom-group model-mtx ub32-color origin-x origin-y origin-z radius resolution material)))
   (values))
 
 (defun %draw-data-add-textured-sphere-primitive
@@ -1499,7 +1499,9 @@
 					(rm-draw-data-3d-triangle-list-with-normals-draw-list draw-data)
 					(make-instance '3d-vertex-with-normal-draw-list))
 	  (%draw-list-add-textured-sphere
-	   draw-list cmd-vector ub32-oid atom-group model-mtx texture ub32-color origin-x origin-y origin-z radius resolution material)))
+	   draw-list cmd-vector handle ub32-oid
+	   atom-group model-mtx texture ub32-color
+	   origin-x origin-y origin-z radius resolution material)))
   (values))
 
 
@@ -1539,7 +1541,9 @@
 					(rm-draw-data-3d-triangle-list-with-normals-draw-list draw-data)
 					(make-instance '3d-vertex-with-normal-draw-list))
 	  (%draw-list-add-filled-ellipsoid
-	   draw-list cmd-vector ub32-oid atom-group model-mtx ub32-color origin-x origin-y origin-z a b c resolution material)))
+	   draw-list cmd-vector handle ub32-oid
+	   atom-group model-mtx ub32-color
+	   origin-x origin-y origin-z a b c resolution material)))
   (values))
 
 
@@ -1550,7 +1554,7 @@
 					(rm-draw-data-2d-triangle-list-draw-list draw-data)
 					(make-instance '3d-vertex-draw-list))
 	  (%draw-list-add-textured-2d-rectangle-list
-	   draw-list cmd-vector ub32-oid atom-group model-mtx (font-atlas font) ub32-color sf-elevation vertices
+	   draw-list cmd-vector handle ub32-oid atom-group model-mtx (font-atlas font) ub32-color sf-elevation vertices
 	   #'(lambda (&rest args)
 	       (apply #'make-text-draw-indexed-cmd
 		      font args)))))
@@ -1574,7 +1578,7 @@
 	     (vertices (compute-text-coordinates pos-x pos-y string glyph-table scale-w scale-h))
 	     (elevation (clampf elevation)))
 	(when vertices
-	  (%draw-data-add-text-quad-list-primitive draw-data -2 object-id group
+	  (%draw-data-add-text-quad-list-primitive draw-data nil object-id group
 						   (when model-matrix (mcopy model-matrix))
 						   font color elevation
 						   vertices))))))

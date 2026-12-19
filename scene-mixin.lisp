@@ -2001,129 +2001,132 @@ thread. Effects last only for the current frame."
 
 (defun delete-groups-1 (draw-data list-of-groups &optional (totally-expunge? t))
   (declare (type retained-mode-draw-data draw-data))
-  (handler-case
-      (progn
-        (flet ((free-group-draw-lists (ht)
-		 (unless ht
-		   (warn "ht is null"))
+  (let ((handle-ht (rm-draw-data-handle-hash-table draw-data)))
+    (handler-case
+	(progn
+          (flet ((free-group-draw-lists (ht)
+		   (unless ht
+		     (warn "ht is null"))
 
-		 (let ((new-ht (make-hash-table :test #'equal)))
+		   (let ((new-ht (make-hash-table :test #'equal)))
 
-		   (maphash
-		    #'(lambda (key draw-list)
-			(if (find (car key) list-of-groups)
-			    (do ((dl draw-list (draw-list-prev dl)))
-				((null dl))
-			      (let ((im (draw-list-index-memory dl))
-				    (vm (draw-list-vertex-memory dl)))
-				(when im
-				  (release-memory im))
-				(when vm
-				  (release-memory vm))))
-			    (setf (gethash key new-ht) draw-list)))
-		    ht)
+		     (maphash
+		      #'(lambda (key draw-list)
+			  (if (find (car key) list-of-groups)
+			      (do ((dl draw-list (draw-list-prev dl)))
+				  ((null dl))
+				(let ((im (draw-list-index-memory dl))
+				      (vm (draw-list-vertex-memory dl)))
+				  (when im
+				    (release-memory im))
+				  (when vm
+				    (release-memory vm))))
+			      (setf (gethash key new-ht) draw-list)))
+		      ht)
 
-		   new-ht))
+		     new-ht))
 
-               (delete-primitives-with-groups (draw-list)
-		 (let ((cmd-vector (draw-list-cmd-vector draw-list)))
-		   (when cmd-vector
-		     (loop for cmd across cmd-vector
-			   when (find (cmd-group cmd) list-of-groups)
-			     do (setf (cmd-deleted? cmd) t)
-				(when (draw-list-num-deleted draw-list)
-				  (incf (car (draw-list-num-deleted draw-list)))))))))
+		 (delete-primitives-with-groups (draw-list)
+		   (let ((cmd-vector (draw-list-cmd-vector draw-list)))
+		     (when cmd-vector
+		       (loop for cmd across cmd-vector
+			     when (find (cmd-group cmd) list-of-groups)
+			       do (setf (cmd-deleted? cmd) t)
+				  (when (cmd-handle cmd)
+				    (remhash (cmd-handle cmd) handle-ht))
+				  (when (draw-list-num-deleted draw-list)
+				    (incf (car (draw-list-num-deleted draw-list)))))))))
 
-          (with-slots (2d-point-list-draw-list-table
-                       2d-line-list-draw-list-table
-                       2d-triangle-list-draw-list-table
-                       2d-triangle-list-draw-list-for-text-table
+            (with-slots (2d-point-list-draw-list-table
+			 2d-line-list-draw-list-table
+			 2d-triangle-list-draw-list-table
+			 2d-triangle-list-draw-list-for-text-table
 
-                       3d-point-list-draw-list-table
-                       3d-line-list-draw-list-table
-                       3d-triangle-list-draw-list-table
-                       3d-triangle-list-with-normals-draw-list-table
-		       ;;
-		       2d-line-strip-draw-list
-                       2d-triangle-strip-draw-list
-		       2d-instanced-line-draw-list
-		       fg-3d-instanced-line-draw-list
+			 3d-point-list-draw-list-table
+			 3d-line-list-draw-list-table
+			 3d-triangle-list-draw-list-table
+			 3d-triangle-list-with-normals-draw-list-table
+			 ;;
+			 2d-line-strip-draw-list
+			 2d-triangle-strip-draw-list
+			 2d-instanced-line-draw-list
+			 fg-3d-instanced-line-draw-list
 		       
-                       3d-line-strip-draw-list
-                       3d-triangle-strip-draw-list
-		       3d-instanced-tube-draw-list
-                       3d-triangle-strip-with-normals-draw-list
+			 3d-line-strip-draw-list
+			 3d-triangle-strip-draw-list
+			 3d-instanced-tube-draw-list
+			 3d-triangle-strip-with-normals-draw-list
 
-                       2d-point-list-draw-list
-                       2d-line-list-draw-list
-                       2d-triangle-list-draw-list
-                       2d-triangle-list-draw-list-for-text
+			 2d-point-list-draw-list
+			 2d-line-list-draw-list
+			 2d-triangle-list-draw-list
+			 2d-triangle-list-draw-list-for-text
 		       
-                       3d-point-list-draw-list
-                       3d-line-list-draw-list
-                       3d-triangle-list-draw-list
-                       3d-triangle-list-with-normals-draw-list
+			 3d-point-list-draw-list
+			 3d-line-list-draw-list
+			 3d-triangle-list-draw-list
+			 3d-triangle-list-with-normals-draw-list
 
-		       2d-field-triangle-list-draw-list-table
-		       3d-field-triangle-list-draw-list-table
+			 2d-field-triangle-list-draw-list-table
+			 3d-field-triangle-list-draw-list-table
 
-		       dpy)
-              draw-data
+			 dpy)
+		draw-data
 
-            ;; I don't like these brute force searches, but it can't be any slower than a render!
+	      ;; I don't like these brute force searches, but it can't be any slower than a render!
 
-	    ;; having a problem, perhaps specific to ccl, where remhashing keys from hash tables
-	    ;; is producing inconsistent graphical results, workaround: copy the hash tables
-	    ;; instead minus the groups
+	      ;; having a problem, perhaps specific to ccl, where remhashing keys from hash tables
+	      ;; is producing inconsistent graphical results, workaround: copy the hash tables
+	      ;; instead minus the groups
 
-            (setf 2d-point-list-draw-list-table (free-group-draw-lists 2d-point-list-draw-list-table))
-            (setf 2d-line-list-draw-list-table (free-group-draw-lists 2d-line-list-draw-list-table))
-            (setf 2d-triangle-list-draw-list-table (free-group-draw-lists 2d-triangle-list-draw-list-table))
-            (setf 2d-triangle-list-draw-list-for-text-table (free-group-draw-lists 2d-triangle-list-draw-list-for-text-table))
+              (setf 2d-point-list-draw-list-table (free-group-draw-lists 2d-point-list-draw-list-table))
+              (setf 2d-line-list-draw-list-table (free-group-draw-lists 2d-line-list-draw-list-table))
+              (setf 2d-triangle-list-draw-list-table (free-group-draw-lists 2d-triangle-list-draw-list-table))
+              (setf 2d-triangle-list-draw-list-for-text-table (free-group-draw-lists 2d-triangle-list-draw-list-for-text-table))
 
-            (setf 3d-point-list-draw-list-table (free-group-draw-lists 3d-point-list-draw-list-table))
-            (setf 3d-line-list-draw-list-table (free-group-draw-lists 3d-line-list-draw-list-table))
-            (setf 3d-triangle-list-draw-list-table (free-group-draw-lists 3d-triangle-list-draw-list-table))
-            (setf 3d-triangle-list-with-normals-draw-list-table
-		  (free-group-draw-lists 3d-triangle-list-with-normals-draw-list-table))
+              (setf 3d-point-list-draw-list-table (free-group-draw-lists 3d-point-list-draw-list-table))
+              (setf 3d-line-list-draw-list-table (free-group-draw-lists 3d-line-list-draw-list-table))
+              (setf 3d-triangle-list-draw-list-table (free-group-draw-lists 3d-triangle-list-draw-list-table))
+              (setf 3d-triangle-list-with-normals-draw-list-table
+		    (free-group-draw-lists 3d-triangle-list-with-normals-draw-list-table))
 
-	    (setf 2d-field-triangle-list-draw-list-table
-		  (free-group-draw-lists 2d-field-triangle-list-draw-list-table))
+	      (setf 2d-field-triangle-list-draw-list-table
+		    (free-group-draw-lists 2d-field-triangle-list-draw-list-table))
 	    
-	    (setf 3d-field-triangle-list-draw-list-table
-		  (free-group-draw-lists 3d-field-triangle-list-draw-list-table))
+	      (setf 3d-field-triangle-list-draw-list-table
+		    (free-group-draw-lists 3d-field-triangle-list-draw-list-table))
 
-	    ;;(setf 2d-triangle-list-draw-list-table (make-hash-table :test #'equalp))
+	      ;;(setf 2d-triangle-list-draw-list-table (make-hash-table :test #'equalp))
 
-	    (delete-primitives-with-groups 2d-line-strip-draw-list)
-            (delete-primitives-with-groups 2d-triangle-strip-draw-list)
-	    (delete-primitives-with-groups 2d-instanced-line-draw-list)
-	    (delete-primitives-with-groups fg-3d-instanced-line-draw-list)
+	      (delete-primitives-with-groups 2d-line-strip-draw-list)
+              (delete-primitives-with-groups 2d-triangle-strip-draw-list)
+	      (delete-primitives-with-groups 2d-instanced-line-draw-list)
+	      (delete-primitives-with-groups fg-3d-instanced-line-draw-list)
 	    
-            (delete-primitives-with-groups 3d-line-strip-draw-list)
-            (delete-primitives-with-groups 3d-triangle-strip-draw-list)
-	    (delete-primitives-with-groups 3d-instanced-tube-draw-list)
-            (delete-primitives-with-groups 3d-triangle-strip-with-normals-draw-list)
+              (delete-primitives-with-groups 3d-line-strip-draw-list)
+              (delete-primitives-with-groups 3d-triangle-strip-draw-list)
+	      (delete-primitives-with-groups 3d-instanced-tube-draw-list)
+              (delete-primitives-with-groups 3d-triangle-strip-with-normals-draw-list)
 	    
-            (delete-primitives-with-groups 2d-point-list-draw-list)
-            (delete-primitives-with-groups 2d-line-list-draw-list)
-            (delete-primitives-with-groups 2d-triangle-list-draw-list)
-            (delete-primitives-with-groups 2d-triangle-list-draw-list-for-text)
+              (delete-primitives-with-groups 2d-point-list-draw-list)
+              (delete-primitives-with-groups 2d-line-list-draw-list)
+              (delete-primitives-with-groups 2d-triangle-list-draw-list)
+              (delete-primitives-with-groups 2d-triangle-list-draw-list-for-text)
 	    
-            (delete-primitives-with-groups 3d-point-list-draw-list)
-            (delete-primitives-with-groups 3d-line-list-draw-list)
-            (delete-primitives-with-groups 3d-triangle-list-draw-list)
-            (delete-primitives-with-groups 3d-triangle-list-with-normals-draw-list))
+              (delete-primitives-with-groups 3d-point-list-draw-list)
+              (delete-primitives-with-groups 3d-line-list-draw-list)
+              (delete-primitives-with-groups 3d-triangle-list-draw-list)
+              (delete-primitives-with-groups 3d-triangle-list-with-normals-draw-list))
 
-	  (when totally-expunge?
-	    (let ((groups (draw-data-group-hash-table draw-data)))
-	      (unless groups
-		(warn "groups is null"))
-	      (mapcar #'(lambda (group)
-			  (remhash group groups))
-		      list-of-groups)))))
-    (error (c)
-      (warn (concatenate 'string "while in delete-groups-1 ..." (princ-to-string c))))))
+	    (when totally-expunge?
+	      (let ((groups (draw-data-group-hash-table draw-data)))
+		(unless groups
+		  (warn "groups is null"))
+		(mapcar #'(lambda (group)
+			    (remhash group groups))
+			list-of-groups)))))
+      (error (c)
+	(warn (concatenate 'string "while in delete-groups-1 ..." (princ-to-string c)))))))
 
 (defun scene-display (scene)
   (krma::draw-data-dpy (elt (krma::rm-draw-data scene) 0)))

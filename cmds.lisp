@@ -32,7 +32,7 @@
             (:conc-name "CMD-")
             (:constructor make-standard-draw-indexed-cmd
                 (draw-list first-idx elem-count vtx-offset
-                 &optional (group nil) (model-mtx nil) (color-override nil) (texture *white-texture*)
+                 &optional (handle nil) (group nil) (model-mtx nil) (color-override nil) (texture *white-texture*)
 		   (point-size nil) (line-thickness nil) (material *default-material*)
 		   (elevation 0) (instance-array nil))))
   (group)
@@ -43,7 +43,8 @@
   (line-thickness)
   (material)
   (elevation)
-  (instance-array))
+  (instance-array)
+  (handle))
 
 (defstruct (text-draw-indexed-cmd
 	     (:include standard-draw-indexed-cmd)
@@ -51,6 +52,7 @@
 	     (:constructor make-text-draw-indexed-cmd
 			   (font draw-list first-idx elem-count vtx-offset
 			    &optional
+			      (handle nil)
 			      (group nil)
 			      (model-mtx nil)
 			      (color-override nil)
@@ -69,6 +71,7 @@
                 (field-data
                  draw-list first-idx elem-count vtx-offset
                  &optional
+		   (handle nil)
                    (group nil)
                    (model-mtx nil)
                    (color-override nil)

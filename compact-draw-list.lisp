@@ -24,7 +24,11 @@
 		   2d-triangle-strip-draw-list
 		   3d-line-strip-draw-list
 		   3d-triangle-strip-draw-list
-		   3d-triangle-strip-with-normals-draw-list) rm-draw-data
+		   3d-triangle-strip-with-normals-draw-list
+
+		   2d-instanced-line-draw-list
+		   fg-3d-instanced-line-draw-list
+		   3d-instanced-tube-draw-list) rm-draw-data
     
 	(setf 2d-point-list-draw-list (compact-draw-list-group 2d-point-list-draw-list releaseme-queue)
 	      2d-line-list-draw-list (compact-draw-list-group 2d-line-list-draw-list releaseme-queue)
@@ -38,9 +42,14 @@
 	      2d-triangle-strip-draw-list (compact-draw-list-group 2d-triangle-strip-draw-list releaseme-queue)
 	      3d-line-strip-draw-list (compact-draw-list-group 3d-line-strip-draw-list releaseme-queue)
 	      3d-triangle-strip-draw-list (compact-draw-list-group 3d-triangle-strip-draw-list releaseme-queue)
-	      3d-triangle-strip-with-normals-draw-list (compact-draw-list-group 3d-triangle-strip-with-normals-draw-list releaseme-queue))
+	      3d-triangle-strip-with-normals-draw-list (compact-draw-list-group 3d-triangle-strip-with-normals-draw-list releaseme-queue)
+	      2d-instanced-line-draw-list (compact-draw-list-group 2d-instanced-line-draw-list releaseme-queue)
+	      fg-3d-instanced-line-draw-list (compact-draw-list-group fg-3d-instanced-line-draw-list releaseme-queue)
+	      3d-instanced-tube-draw-list  (compact-draw-list-group 3d-instanced-tube-draw-list releaseme-queue)
+	      )
 
 	;; wow. i'm not compacting any of the draw lists in tables. who'da thunk.
+	;; <-- those draw-lists in tables are not cmd oriented. fyi
     
 	(values)))))
 
@@ -117,13 +126,13 @@
 			    (loop repeat (cmd-elem-count cmd)
 				  for i from (cmd-first-idx cmd)
 				  with old-vtx-offset = (cmd-vtx-offset cmd)
-				  with seen = ()
+				  with seen = (make-hash-table :test #'equal)
 				  do (let* ((local-offset (aref (foreign-array-bytes old-index-array) i))
 					    (key (list old-index-array local-offset)))
 
 				       (index-array-push-extend new-index-array local-offset)
 				  
-				       (unless (member key seen :test #'equalp) ;; no vertex should be copied twice
+				       (unless (gethash key seen) ;; no vertex should be copied twice
 				    
 					 (with-slots (bytes fill-pointer allocated-count) new-vertex-array
 					   (let ((reqd-count (+ 1 new-vtx-offset local-offset))
@@ -161,7 +170,7 @@
 						      vertex-type-size)
 				    
 					 ;; we've now seen this vertex
-					 (push key seen)))
+					 (setf (gethash key seen) t)))
 				
 				  finally ;; update the cmd with the new-draw-list, new-first-idx and new-vtx-offset
 					  ;; we recycle cmd objects because they exist in the primitive handle hash table
