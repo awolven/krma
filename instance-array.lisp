@@ -53,30 +53,27 @@
 
 ;; currently the glsl to metal translator has a bug where it will only recognize simple types like vec2, vec3, vec4, float, int etc as a reference type, a struct does not work, so we must make the following fit in a vec4:
 (defcstruct 3d-vertex
-  (oid :unsigned-int)
+  (col :unsigned-int)
   (x :float)
   (y :float)
   (z :float))
 
 
 
-(defun (setf 3d-vertex-oid) (value bytes offset)
-  (declare (type (unsigned-byte 32) value))
-  (declare (type (integer 0 #.(ash most-positive-fixnum -9)) offset))
-  (declare (type (simple-array (unsigned-byte 32)) bytes))
-  (setf (aref bytes (+ (* offset (cl:the (integer 0 512) (load-time-value (ash (foreign-type-size '(:struct 3d-vertex)) -2))))
-		       (cl:the fixnum (load-time-value (ash (foreign-slot-offset '(:struct 3d-vertex) 'oid) -2)))))
-	value))
-
-
-#+NIL
 (defun (setf 3d-vertex-col) (value bytes offset)
   (declare (type (unsigned-byte 32) value))
   (declare (type (integer 0 #.(ash most-positive-fixnum -9)) offset))
   (declare (type (simple-array (unsigned-byte 32)) bytes))
-  (setf (aref bytes (+ (* offset (cl:the (integer 0 512) (load-time-value (ash (foreign-type-size '(:struct 3d-vertex)) -2))))
-		       (cl:the fixnum (load-time-value (ash (foreign-slot-offset '(:struct 3d-vertex) 'col) -2)))))
-	value))
+  (setf (aref bytes
+              (+ (* offset
+                    (cl:the (integer 0 512)
+                      (load-time-value
+                       (ash (foreign-type-size '(:struct 3d-vertex)) -2))))
+                 (cl:the fixnum
+                   (load-time-value
+                    (ash (foreign-slot-offset '(:struct 3d-vertex) 'col) -2)))))
+        value))
+
 
 (defun (setf 3d-vertex-x) (value bytes offset)
   (declare (type single-float value))
@@ -166,11 +163,11 @@
 		   (fill-pointer 0)
 		   (bytes (make-array (* (cl:the (integer 0 #.(ash most-positive-fixnum -9)) allocated-count)  (ash (cl:the (integer 0 512) foreign-type-size) -2)) :element-type '(unsigned-byte 32)))))))
 
-(defun 3d-vertex-instance-array-push-extend (3d-vertex-instance-array ub32-oid sf-x sf-y sf-z)
+(defun 3d-vertex-instance-array-push-extend (3d-vertex-instance-array ub32-color sf-x sf-y sf-z)
   "Function for adding 3d-vertex to a 3d-vertex-instance-array."
   (declare (type 3d-vertex-instance-array 3d-vertex-instance-array))
   (declare (type single-float sf-x sf-y sf-z))
-  (declare (type (unsigned-byte 32) ub32-oid))
+  (declare (type (unsigned-byte 32) ub32-color))
   (let ((vertex-type-size-uint (load-time-value (ash (foreign-type-size '(:struct 3d-vertex)) -2)))
 	(vertex-type-size (load-time-value (foreign-type-size '(:struct 3d-vertex)))))
     (declare (type (integer 0 512) vertex-type-size vertex-type-size-uint))
@@ -200,8 +197,7 @@
 						(cl:the (integer 0 512) vertex-type-size)))
 	      (setf bytes new-array)
 	      (setf allocated-count new-count))))
-	(setf (3d-vertex-oid bytes fp) ub32-oid
-	      ;;(3d-vertex-col bytes fp) ub32-color
+	(setf (3d-vertex-col bytes fp) ub32-color
 	      (3d-vertex-x bytes fp) sf-x
               (3d-vertex-y bytes fp) sf-y
 	      (3d-vertex-z bytes fp) sf-z)

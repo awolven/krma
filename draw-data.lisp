@@ -492,10 +492,10 @@
 		    (setq x1 (clampf x1))
 		    (setq y1 (clampf y1))
 		    (setq z1 (clampf z1))
-		    (3d-vertex-instance-array-push-extend instance-array ub32-oid x0 y0 z0)
-		    (3d-vertex-instance-array-push-extend instance-array ub32-oid x1 y1 z1)
+		    (3d-vertex-instance-array-push-extend instance-array ub32-color x0 y0 z0)
+		    (3d-vertex-instance-array-push-extend instance-array ub32-color x1 y1 z1)
 		 finally (when bool-closed?
-			   (3d-vertex-instance-array-push-extend instance-array ub32-oid
+			   (3d-vertex-instance-array-push-extend instance-array ub32-color
 								 (clampf (car seq-vertices))
 								 (clampf (cadr seq-vertices))
 								 (clampf (caddr seq-vertices)))))))
@@ -525,6 +525,69 @@
 	      cmd)))
     (values)))
 
+
+(defun %draw-data-add-multicolor-3d-instanced-tube-primitive
+    (draw-data handle ub32-oid atom-group model-mtx bool-closed? sf-line-thickness seq-vertices)
+  (declare (type retained-mode-draw-data draw-data))
+
+  (let* ((list (make-instance '3d-polyline-instance-list))
+         (instance-array (device-memory-owner-array list)))
+    (handler-case
+        (etypecase seq-vertices
+          (list
+           (loop for (x1 y1 z1 color1) on (cddddr seq-vertices)
+                   by #'cddddr
+                 for (x0 y0 z0 color0) on seq-vertices
+                   by #'cddddr
+                 do (setq x0 (clampf x0))
+                    (setq y0 (clampf y0))
+                    (setq z0 (clampf z0))
+                    (setq color0 (canonicalize-color color0))
+                    (setq x1 (clampf x1))
+                    (setq y1 (clampf y1))
+                    (setq z1 (clampf z1))
+                    (setq color1 (canonicalize-color color1))
+                    (3d-vertex-instance-array-push-extend instance-array color0 x0 y0 z0)
+                    (3d-vertex-instance-array-push-extend instance-array color1 x1 y1 z1)
+                 finally
+                    (when bool-closed?
+                      (3d-vertex-instance-array-push-extend
+                       instance-array
+                       (canonicalize-color (cadddr seq-vertices))
+                       (clampf (car seq-vertices))
+                       (clampf (cadr seq-vertices))
+                       (clampf (caddr seq-vertices)))))))
+      (error (c)
+        (setq list nil)
+        (warn
+         (concatenate
+          'string
+          "While in %draw-data-add-multicolor-3d-instanced-tube-primitive, while populating instance list: "
+          (princ-to-string c)))))
+    (when list
+      (let* ((cmd
+               (with-next-draw-list
+                   (draw-list cmd-vector
+                    (rm-draw-data-3d-instanced-tube-draw-list draw-data)
+                    (make-instance '3d-vertex-draw-list))
+                 (%draw-list-add-filled-3d-triangle-strip
+                  draw-list cmd-vector handle ub32-oid atom-group
+                  model-mtx #xffffffff
+                  (list 0.0f0 -0.5f0 0.0f0
+                        0.0f0 -0.5f0 1.0f0
+                        0.0f0  0.5f0 1.0f0
+
+                        0.0f0 -0.5f0 0.0f0
+                        0.0f0  0.5f0 1.0f0
+                        0.0f0  0.5f0 0.0f0)))))
+        (setf (cmd-instance-array cmd) list)
+        (setf (cmd-point-size cmd) sf-line-thickness)
+        (setf (gethash handle
+                       (rm-draw-data-handle-hash-table draw-data))
+              cmd)))
+    (values)))
+
+
 (defun %draw-data-draw-filled-foreground-3d-instanced-line-primitive
     (draw-data ub32-oid atom-group bool-closed? sf-line-thickness ub32-color seq-vertices)
   (declare (type immediate-mode-draw-data draw-data))
@@ -543,10 +606,10 @@
 		    (setq x1 (clampf x1))
 		    (setq y1 (clampf y1))
 		    (setq z1 (clampf z1))
-		    (3d-vertex-instance-array-push-extend instance-array ub32-oid x0 y0 z0)
-		    (3d-vertex-instance-array-push-extend instance-array ub32-oid x1 y1 z1)
+		    (3d-vertex-instance-array-push-extend instance-array ub32-color x0 y0 z0)
+		    (3d-vertex-instance-array-push-extend instance-array ub32-color x1 y1 z1)
 		 finally (when bool-closed?
-			   (3d-vertex-instance-array-push-extend instance-array ub32-oid
+			   (3d-vertex-instance-array-push-extend instance-array ub32-color
 								 (clampf (car seq-vertices))
 								 (clampf (cadr seq-vertices))
 								 (clampf (caddr seq-vertices)))))))
@@ -574,6 +637,66 @@
 	(setf (cmd-point-size cmd) sf-line-thickness)
 	))
     (values)))
+
+
+(defun %draw-data-draw-multicolor-foreground-3d-instanced-line-primitive
+    (draw-data ub32-oid atom-group bool-closed? sf-line-thickness seq-vertices)
+  (declare (type immediate-mode-draw-data draw-data))
+
+  (let* ((list (make-instance '3d-polyline-instance-list))
+         (instance-array (device-memory-owner-array list)))
+    (handler-case
+        (etypecase seq-vertices
+          (list
+           (loop for (x1 y1 z1 color1) on (cddddr seq-vertices)
+                   by #'cddddr
+                 for (x0 y0 z0 color0) on seq-vertices
+                   by #'cddddr
+                 do (setq x0 (clampf x0))
+                    (setq y0 (clampf y0))
+                    (setq z0 (clampf z0))
+                    (setq color0 (canonicalize-color color0))
+                    (setq x1 (clampf x1))
+                    (setq y1 (clampf y1))
+                    (setq z1 (clampf z1))
+                    (setq color1 (canonicalize-color color1))
+                    (3d-vertex-instance-array-push-extend instance-array color0 x0 y0 z0)
+                    (3d-vertex-instance-array-push-extend instance-array color1 x1 y1 z1)
+                 finally
+                    (when bool-closed?
+                      (3d-vertex-instance-array-push-extend
+                       instance-array
+                       (canonicalize-color (cadddr seq-vertices))
+                       (clampf (car seq-vertices))
+                       (clampf (cadr seq-vertices))
+                       (clampf (caddr seq-vertices)))))))
+      (error (c)
+        (setq list nil)
+        (warn
+         (concatenate
+          'string
+          "While in %draw-data-draw-multicolor-foreground-3d-instanced-line-primitive, while populating instance list: "
+          (princ-to-string c)))))
+    (when list
+      (let* ((cmd
+               (with-next-draw-list
+                   (draw-list cmd-vector
+                    (draw-data-fg-3d-instanced-line-draw-list draw-data)
+                    (make-instance '3d-vertex-draw-list))
+                 (%draw-list-add-filled-3d-triangle-strip
+                  draw-list cmd-vector nil ub32-oid atom-group
+                  nil #xffffffff
+                  (list 0.0f0 -0.5f0 0.0f0
+                        0.0f0 -0.5f0 1.0f0
+                        0.0f0  0.5f0 1.0f0
+
+                        0.0f0 -0.5f0 0.0f0
+                        0.0f0  0.5f0 1.0f0
+                        0.0f0  0.5f0 0.0f0)))))
+        (setf (cmd-instance-array cmd) list)
+        (setf (cmd-point-size cmd) sf-line-thickness)))
+    (values)))
+
 
 (defun %draw-data-draw-multicolor-2d-polyline
     (draw-data ub32-oid atom-group bool-closed? sf-line-thickness sf-elevation seq-vertices)

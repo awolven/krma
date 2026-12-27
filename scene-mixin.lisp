@@ -692,6 +692,28 @@
     (%draw-data-add-filled-3d-instanced-tube-primitive
      draw-data handle object-id group (when model-matrix (mcopy-mat4-to-single-float model-matrix)) closed? line-thickness color vertices)))
 
+(defun scene-add-multicolor-3d-instanced-tube-primitive
+    (scene group model-matrix closed? line-thickness vertices &optional (object-id 0))
+  "Retained-mode function, returns a handle for a multicolored
+3d instanced tube primitive. Vertices should be of the form
+(list x0 y0 z0 color0 x1 y1 z1 color1 ... xn yn zn colorn).
+Colors are interpolated between adjacent vertices."
+  (declare (type krma-essential-scene-mixin scene))
+  (declare (type real line-thickness))
+  (declare (type boolean closed?))
+  (declare (type sequence vertices))
+  (declare (type (or 3dm.f::mat4 3dm.d::mat4 3dm.rat::mat4 null) model-matrix))
+  (declare (type (unsigned-byte 32) object-id))
+  (declare (type atom group))
+  (setq line-thickness (clampf line-thickness))
+  (rm-dispatch-to-render-thread-with-handle
+      (scene draw-data handle)
+    (%draw-data-add-multicolor-3d-instanced-tube-primitive
+     draw-data handle object-id group
+     (when model-matrix
+       (mcopy-mat4-to-single-float model-matrix))
+     closed? line-thickness vertices)))
+
 (defun scene-draw-filled-foreground-3d-instanced-line-primitive
     (scene group closed? line-thickness color vertices &optional (object-id 0))
   (declare (type krma-essential-scene-mixin scene))
@@ -705,6 +727,24 @@
   (let ((draw-data (im-draw-data scene)))
     (%draw-data-draw-filled-foreground-3d-instanced-line-primitive
      draw-data object-id group closed? line-thickness color vertices)))
+
+(defun scene-draw-multicolor-foreground-3d-instanced-line-primitive
+    (scene group closed? line-thickness vertices
+     &optional (object-id 0))
+  "Immediate-mode function, draws a multicolored foreground
+3d instanced line primitive. Vertices should be of the form
+(list x0 y0 z0 color0 x1 y1 z1 color1 ... xn yn zn colorn).
+Colors are interpolated between adjacent vertices."
+  (declare (type krma-essential-scene-mixin scene))
+  (declare (type real line-thickness))
+  (declare (type boolean closed?))
+  (declare (type sequence vertices))
+  (declare (type (unsigned-byte 32) object-id))
+  (declare (type atom group))
+  (setq line-thickness (clampf line-thickness))
+  (let ((draw-data (im-draw-data scene)))
+    (%draw-data-draw-multicolor-foreground-3d-instanced-line-primitive
+     draw-data object-id group closed? line-thickness vertices)))
 
 ;; 2d-circular-arc
 (defun scene-add-2d-circular-arc-primitive (scene group model-matrix closed? line-thickness color

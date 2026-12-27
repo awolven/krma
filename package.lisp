@@ -380,6 +380,9 @@
 
 	   #:scene-add-filled-3d-instanced-tube-primitive
 
+	   #:scene-add-multicolor-3d-instanced-tube-primitive
+	   #:scene-draw-multicolor-foreground-3d-instanced-line-primitive
+
 	   #:scene-add-2d-circular-arc-primitive
            #:scene-add-2d-circular-arc           
            #:scene-draw-2d-circular-arc
