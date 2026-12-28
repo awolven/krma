@@ -14,6 +14,87 @@
   (primitives nil)
   (subordinates nil))
 
+(defmacro with-standard-scene-update-block
+    ((scene obj table display-record-var) &body body)
+  (let ((obj-var (gensym "OBJECT"))
+        (scn-var (gensym "SCENE"))
+        (old-dr-var (gensym "OLD-DR"))
+        (table-var (gensym "DRTABLE"))
+        (supplied-table-var (gensym "SUPPLIED-TABLE"))
+        (fn-var (gensym "LAMBDA"))
+        (old-groups-var (gensym "OLD-GROUPS"))
+        (old-handles-var (gensym "OLD-HANDLES"))
+        (old-subs-var (gensym "OLD-SUBS")))
+    `(let* ((,obj-var ,obj)
+            (,scn-var ,scene)
+            (,supplied-table-var ,table)
+            (,table-var
+             (or ,supplied-table-var
+                 (display-record-table ,scn-var)))
+            (,fn-var
+             (lambda ()
+               (block update
+                 (let* ((,old-dr-var
+                         (gethash ,obj-var ,table-var))
+                        (,old-groups-var
+                         (when ,old-dr-var
+                           (display-record-groups ,old-dr-var)))
+                        (,old-handles-var
+                         (when ,old-dr-var
+                           (display-record-primitives ,old-dr-var)))
+                        (,old-subs-var
+                         (when ,old-dr-var
+                           (display-record-subordinates ,old-dr-var))))
+
+                   (unless (and
+                            (slot-exists-p
+                             ,obj-var 'adhoc-scene-graph::visible?)
+                            (slot-value
+                             ,obj-var 'adhoc-scene-graph::visible?))
+                     (when ,old-dr-var
+                       (remhash ,obj-var ,table-var)
+                       (scene-erase-internal ,scn-var ,old-dr-var)
+                       (setf (display-record-groups ,old-dr-var) nil
+                             (display-record-primitives ,old-dr-var) nil
+                             (display-record-subordinates ,old-dr-var) nil))
+                     (return-from update nil))
+
+                   (let ((,display-record-var
+                          (or ,old-dr-var
+                              (make-display-record
+                               :id (random (expt 2 32)))))
+                         (,table ,table-var))
+
+                     (when ,old-dr-var
+                       (setf
+                        (display-record-groups ,old-dr-var) nil
+                        (display-record-primitives ,old-dr-var) nil
+                        (display-record-subordinates ,old-dr-var) nil))
+
+                     ,@body
+
+                     (setf (gethash ,obj-var ,table-var)
+                           ,display-record-var)
+
+                     (when ,old-dr-var
+                       (scene-erase-internal-3
+                        ,scn-var
+                        ,old-groups-var
+                        ,old-handles-var
+                        (set-difference
+                         ,old-subs-var
+                         (display-record-subordinates
+                          ,display-record-var)
+                         :test #'eq)))
+
+                     ,display-record-var))))))
+
+       (if ,supplied-table-var
+           (funcall ,fn-var)
+           (sb-ext:with-locked-hash-table (,table-var)
+             (funcall ,fn-var))))))
+
+#+OLD
 (defmacro with-standard-scene-update-block ((scene obj table display-record-var) &body body)
   (let ((obj-var (gensym "OBJECT"))
 	(scn-var (gensym "SCENE"))
