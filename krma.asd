@@ -41,7 +41,9 @@
    (:file "pipeline-combinations")
    (:file "text")
    (:file "main")
-   (:file "teapot")))
+   (:file "teapot")
+   (:file "gfx-package")
+   (:file "krma-obj-gfx")))
 
 (setf (logical-pathname-translations "SUBMODULES")
       (list (list "**;*.*.*"

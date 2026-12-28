@@ -357,20 +357,20 @@
 (defmethod initialize-instance :after ((self krma-frame-manager-mixin) &rest initargs &key (display (default-display)) &allow-other-keys)
   (declare (ignorable initargs))
   (setf (frame-manager-display self) display)
-  (setf (main-window self) (make-instance 'window :display display :title (title self)))
-  
-  (let* ((main-window (main-window self))
-	 (main-viewport (first (window-viewports main-window)))
-	 (new-scene (make-instance (scene-class self) :frame-manager self :dpy display)))
-
-    (setf (viewport-scene main-viewport) new-scene)
-
+  (let ((new-scene (make-instance (scene-class self) :frame-manager self :dpy display)))
     (push new-scene *media*)
     (push new-scene (active-scenes self))
+    
+    (setf (main-window self) (make-instance 'window :display display :title (title self)))
+  
+    (let* ((main-window (main-window self))
+	   (main-viewport (first (window-viewports main-window))))
 
-    (push self (display-frame-managers (clui::window-display main-window)))
+      (setf (viewport-scene main-viewport) new-scene)
 
-    (values)))
+      (push self (display-frame-managers (clui::window-display main-window)))
+
+      (values))))
 
 (defmethod frame-manager-default-font ((self krma-frame-manager-mixin))
   (default-system-font (clui::window-display (main-window self))))
