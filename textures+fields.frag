@@ -149,7 +149,13 @@ vec4 fieldTexel(vec2 uv, uint coefficientOffset)
         ? clamp((value - pc.fieldMin) / range, 0.0, 1.0)
         : 0.5;
 
-    return textureLod(texSampler, vec2(t, 0.5), 0.0);
+    float halfTexel = 0.5 / float(textureSize(texSampler, 0).x);
+
+    return textureLod(texSampler,
+		      vec2(mix(halfTexel, 1.0 - halfTexel, t), 0.5),
+		      0.0);
+    
+    //return textureLod(texSampler, vec2(t, 0.5), 0.0);
 }
 
 void main () {
