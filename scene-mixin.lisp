@@ -1904,9 +1904,9 @@ thread. Effects last only for the current frame."
 (declaim (inline %primitive-set-transform-1))
 (defun %primitive-set-transform-1 (ht handle matrix)
   (let ((cmd (gethash handle ht)))
-    (if (listp cmd)
-        (warn "while in %primitive-set-transform-1 ...could not find primitive to set transform ~S." handle)
-        (setf (cmd-model-mtx cmd) (when matrix (mcopy-mat4-to-single-float matrix))))
+    (if cmd
+	(setf (cmd-model-mtx cmd) (when matrix (mcopy-mat4-to-single-float matrix)))
+	(warn "while in %primitive-set-transform-1 ...could not find primitive to set transform ~S." handle))
     (values)))
 
 (defun primitive-set-transform-1 (draw-data handle matrix)
