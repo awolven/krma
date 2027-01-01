@@ -6,8 +6,8 @@
 (3dm::define-package :krma :3dm.f
   (:use :cl :cffi :vk :%vk #+glfw :$glfw)
   (:import-from :clui
-
 		#:get-displays
+		#:window-display
 		#:default-display
 		#:default-screen
 		#:gamma-ramp
@@ -68,11 +68,9 @@
 		#:poll-events
 		#:wait-event
 		#:run
-
+		
 		#:choose-video-mode
 
-		#:handle-event
-	   
 		#:display
 		#:medium
 		#:region
@@ -161,12 +159,16 @@
 		#:character-event
 		)
   
-  (:export #:*app*
+  (:export #:default-scene
+	   #:scene
+	   #:window-viewports
+	   #:object-from-id
+	   #:krma-frame-manager-mixin
 	   #:*default-application-class*
 	   #:default-application-class-for-window
 	   #:default-window-class-for-application
 	   #:default-system-font
-	   #:application-display
+	   #:frame-manager-display
 	   #:2pi
 	   #:*default-znear*
 	   #:*default-zfar*
@@ -238,10 +240,6 @@
 	   #:krma-application-mixin
 	   #:krma-test-application
 	   #:scene-class
-
-	   #:main
-	   #:run-1
-	   #:run
 
 	   #:im-draw-data
            #:rm-draw-data
@@ -378,6 +376,13 @@
            #:scene-add-multicolor-2d-polyline           
            #:scene-draw-multicolor-2d-polyline
 
+	   #:scene-add-multicolor-2d-instanced-line-primitive
+
+	   #:scene-add-filled-3d-instanced-tube-primitive
+
+	   #:scene-add-multicolor-3d-instanced-tube-primitive
+	   #:scene-draw-multicolor-foreground-3d-instanced-line-primitive
+
 	   #:scene-add-2d-circular-arc-primitive
            #:scene-add-2d-circular-arc           
            #:scene-draw-2d-circular-arc
@@ -409,9 +414,17 @@
            #:scene-add-textured-2d-rectangle-list           
            #:scene-draw-textured-2d-rectangle-list
 
+	   #:scene-add-field-2d-rectangle-list-primitive
+	   #:scene-add-field-2d-rectangle-list
+	   #:scene-draw-field-2d-rectangle-list
+
 	   #:scene-add-textured-2d-triangle-list-primitive
 	   #:scene-add-textured-2d-triangle-list
 	   #:scene-draw-textured-2d-triangle-list
+
+	   #:scene-add-field-2d-triangle-list-primitive
+	   #:scene-add-field-2d-triangle-list
+	   #:scene-draw-field-2d-triangle-list
 
 	   #:scene-add-filled-2d-convex-polygon-primitive
            #:scene-add-filled-2d-convex-polygon           
@@ -455,11 +468,18 @@
            #:scene-add-textured-3d-triangle-list-flat           
            #:scene-draw-textured-3d-triangle-list-flat
 
-           #:scene-add-textured-3d-triangle-strip-primitve-flat
+	   #:scene-add-field-3d-triangle-list-primitive-flat
+	   #:scene-add-field-3d-triangle-list-flat
+	   #:scene-draw-field-3d-triangle-list-flat
+	   
+           #:scene-add-textured-3d-triangle-strip-primitive-flat
            #:scene-draw-textured-3d-triangle-strip-flat
 
 	   #:scene-add-filled-sphere-primitive-diffuse
-           #:scene-add-filled-sphere-diffuse           
+
+	   #:scene-add-filled-ellipsoid-primitive-diffuse
+	   
+           #:scene-add-filled-sphere-diffuse   
            #:scene-draw-filled-sphere-diffuse
 
 	   #:scene-add-text-primitive
@@ -487,14 +507,23 @@
            #:group-set-color-override
            #:group-set-color-override-1
 
-           #:group-set-model-matrix
-           #:group-set-model-matrix-1
+           #:group-set-transform
+           #:group-set-transform-1
 
-           #:group-apply-model-matrix
-           #:group-apply-model-matrix-1
+           #:group-apply-transform
+           #:group-apply-transform-1
 
            #:group-set-light-position
            #:group-set-light-position-1
+
+	   #:field-data
+	   #:field-data-polynomial-order
+	   #:field-data-minimum
+	   #:field-data-maximum
+
+	   #:device-memory-owner-mixin
+	   #:device-memory-owner-array
+	   #:invalidate-device-memory-owner-array
 
 	   #:vertex-uniform-buffer
 	   #:create-uniform-buffer
@@ -517,5 +546,5 @@
 	   #:pipeline-mixin
 	   #:pipeline-vertex-uniform-buffer
 	   #:device-pipeline
-	   
+	   #:tutorial
            ))

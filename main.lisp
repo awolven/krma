@@ -29,9 +29,9 @@
     (setf (system-error-msg sys)
           (format nil "~W" c))))
 
-(defun clear-buffer (buffer value aligned-size memory-resource)
+(defun clear-buffer (buffer value aligned-size memory-block)
   (let ((memory (allocated-memory buffer))
-	(offset (vk::memory-resource-offset memory-resource))
+	(offset (memory-block-offset memory-block))
 	(device (vk::device buffer)))
 	      
     (with-foreign-object (pp-dst :pointer)
@@ -58,134 +58,277 @@
 
 	(vkUnmapMemory (h device) (h memory))))))
 
-(defun compute-select-boxes-descriptor-set (dpy window frame-count current-frame)
-  (multiple-value-bind (mouse-x mouse-y) (window-cursor-position window)
-    (let* ((new-coords (vec4 (- mouse-x 1/2) (- mouse-y 1/2)
-			     (+ mouse-x 1/2) (+ mouse-y 1/2)))
-	   (width (round (- (vz new-coords) (vx new-coords)))) ;; should be 1.0 atm, in the future it might not be
-	   (height (round (- (vw new-coords) (vy new-coords)))) ;; should be 1.0 atm
-	   (new-2d-size (* width height +select-box-2d-depth+ (load-time-value (foreign-type-size :unsigned-int))))
-	   (new-3d-size (* width height +select-box-3d-depth+ (load-time-value (foreign-type-size :unsigned-int)))))
+(defun read-selection-set (window frame-count frame-to-read)
+  (declare (ignorable frame-count))
+  (read-buffer (memory-block-buffer
+		(aref (krma-selection-set-table-memory-blocks window) frame-to-read))
+	       (krma-selection-set-table window) (* 4 +select-box-3d-depth+)
+	       (aref (krma-selection-set-table-memory-blocks window) frame-to-read)
+	       (* 4 +select-box-3d-depth+))
+
+  (clear-buffer (memory-block-buffer
+		 (aref (krma-selection-set-table-memory-blocks window) frame-to-read))
+		0 (* 4 +select-box-3d-depth+)
+		(aref (krma-selection-set-table-memory-blocks window) frame-to-read)))
+  
+
+(defun allocate-selection-set-tables (window frame-count current-frame)
+  (let* ((display (clui:window-display window))
+	 (device (default-logical-device display)))
+
+    (unless (krma-selection-set-counters window)
+      (setf (krma-selection-set-counters window)
+	    (make-array frame-count :element-type '(unsigned-byte 32))))
+
+    (unless (krma-selection-set-buckets window)
+      (setf (krma-selection-set-buckets window) (make-array (* 32 +select-box-3d-depth+) :element-type '(unsigned-byte 32))))
+
+    (unless (krma-selection-set-table window)
+      (setf (krma-selection-set-table window) (make-array +select-box-3d-depth+ :element-type '(unsigned-byte 32))))
+    
+    (unless (krma-selection-set-buckets-pointers window)
+      (setf (krma-selection-set-buckets-pointers window) (make-array frame-count :initial-element nil)))
+
+    (unless (krma-selection-set-table-pointers window)
+      (setf (krma-selection-set-table-pointers window) (make-array frame-count :initial-element nil)))
+
+    (unless (krma-selection-set-counter-pointers window)
+      (setf (krma-selection-set-counter-pointers window) (make-array frame-count :initial-element nil)))
+
+    (unless (krma-selection-set-counter-memory-block window)
+      ;; minimum aligned size for 8 bytes X num-frames
+      (setf (krma-selection-set-counter-memory-block window)
+	    (acquire-memory-sized device 512 VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT)))
+
+    (unless (aref (krma-selection-set-counter-pointers window) current-frame)
+      (setf (aref (krma-selection-set-counter-pointers window) current-frame)
+	    (let ((mr (krma-selection-set-counter-memory-block window)))
+	      (%vk::with-vkBufferDeviceAddressInfo (p-info)
+		(setf %vk::buffer (h (memory-block-buffer mr)))
+		(+ (* 8 current-frame)
+		   (memory-block-offset mr) (%vk::vkGetBufferDeviceAddress (h device) p-info))))))
+    
+    (unless (krma-selection-set-buckets-memory-blocks window)
+      (setf (krma-selection-set-buckets-memory-blocks window) (make-array frame-count :initial-element nil)))
+
+    (unless (aref (krma-selection-set-buckets-memory-blocks window) current-frame)
+      (setf (aref (krma-selection-set-buckets-memory-blocks window) current-frame)
+	    (acquire-memory-sized device (* 4 32 +select-box-3d-depth+) VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT)))
+
+    (unless (aref (krma-selection-set-buckets-pointers window) current-frame)
+      (setf (aref (krma-selection-set-buckets-pointers window) current-frame)
+	    (let ((mr (aref (krma-selection-set-buckets-memory-blocks window) current-frame)))
+	      (%vk::with-vkBufferDeviceAddressInfo (p-info)
+		(setf %vk::buffer (h (memory-block-buffer mr)))
+		(+ (memory-block-offset mr) (%vk::vkGetBufferDeviceAddress (h device) p-info))))))
+        
+    (unless (krma-selection-set-table-memory-blocks window)
+      (setf (krma-selection-set-table-memory-blocks window) (make-array frame-count :initial-element nil)))
+
+    (unless (aref (krma-selection-set-table-memory-blocks window) current-frame)
+      (setf (aref (krma-selection-set-table-memory-blocks window) current-frame)
+	    (acquire-memory-sized device (* 4 +select-box-3d-depth+) VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT)))
+
+    (unless (aref (krma-selection-set-table-pointers window) current-frame)
+      (setf (aref (krma-selection-set-table-pointers window) current-frame)
+	    (let ((mr (aref (krma-selection-set-table-memory-blocks window) current-frame)))
+	      (%vk::with-vkBufferDeviceAddressInfo (p-info)
+		(setf %vk::buffer (h (memory-block-buffer mr)))
+		(+ (memory-block-offset mr) (%vk::vkGetBufferDeviceAddress (h device) p-info))))))
+
+    (clear-buffer (memory-block-buffer
+		   (aref (krma-selection-set-buckets-memory-blocks window) current-frame))
+		  0 (* 4 32 +select-box-3d-depth+)
+		  (aref (krma-selection-set-buckets-memory-blocks window) current-frame))
+
+    #+NIL ;; done in read-selection-set
+    (clear-buffer (memory-block-buffer
+		   (aref (krma-selection-set-table-memory-blocks window) current-frame))
+		  0 (* 4 +select-box-3d-depth+)
+		  (aref (krma-selection-set-table-memory-blocks window) current-frame))
+
+    (clear-buffer (memory-block-buffer
+		   (krma-selection-set-counter-memory-block window))
+		  0 512
+		  (krma-selection-set-counter-memory-block window))
+
+    (values)))
 
       
 
-      (when (or (/= width (last-select-box-width dpy))
-		(/= height (last-select-box-height dpy))
-		(not (krma-select-box-2d dpy))
-		(not (krma-select-box-3d dpy)))
+    
+    
+  
+
+
+(defun compute-select-boxes-descriptor-set (window frame-count current-frame)
+  (let* (#+NOMORE(width (abs (round (- (krma-select-box-x1 window) (krma-select-box-x0 window)))))
+	 #+NOMORE(height (abs (round (- (krma-select-box-y1 window) (krma-select-box-y0 window)))))
+	 (width 1)
+	 (height 1)
+	 (new-2d-size (* width height +select-box-2d-depth+ (load-time-value (foreign-type-size :unsigned-int))))
+	 (new-3d-size (* width height +select-box-3d-depth+ (load-time-value (foreign-type-size :unsigned-int))))
+	 (display (clui:window-display window))
+	 (device (default-logical-device display)))
+
+    (when (or (/= width (last-select-box-width window))
+	      (/= height (last-select-box-height window))
+	      (not (krma-select-box-2d window))
+	      (not (krma-select-box-3d window)))
 	
-	(let ((2d-array (make-array (* width height +select-box-2d-depth+) :element-type '(unsigned-byte 32)))
-	      (3d-array (make-array (* width height +select-box-3d-depth+) :element-type '(unsigned-byte 32))))
+      (let ((2d-array (make-array (* width height +select-box-2d-depth+) :element-type '(unsigned-byte 32)))
+	    (3d-array (make-array (* width height +select-box-3d-depth+) :element-type '(unsigned-byte 32))))
 	  
-	  (setf (krma-select-box-2d dpy) (make-array (list width height +select-box-2d-depth+)
-						     :element-type '(unsigned-byte 32)
-						     :displaced-to 2d-array :displaced-index-offset 0))
+	(setf (krma-select-box-2d window) (make-array (list width height +select-box-2d-depth+)
+						   :element-type '(unsigned-byte 32)
+						   :displaced-to 2d-array :displaced-index-offset 0))
 	  
-	  (setf (krma-select-box-3d dpy) (make-array (list width height +select-box-3d-depth+)
-						     :element-type '(unsigned-byte 32)
-						     :displaced-to 3d-array :displaced-index-offset 0))
+	(setf (krma-select-box-3d window) (make-array (list width height +select-box-3d-depth+)
+						   :element-type '(unsigned-byte 32)
+						   :displaced-to 3d-array :displaced-index-offset 0))
 	  
-	  (setf (last-select-box-width dpy) width
-		(last-select-box-height dpy) height)))
-      
-      (setf (krma-select-box-coords dpy) new-coords)
+	(setf (last-select-box-width window) width
+	      (last-select-box-height window) height)))
 
-      (unless (krma-select-boxes-descriptor-sets dpy)
-	(setf (krma-select-boxes-descriptor-sets dpy) (make-array frame-count :initial-element nil)))
+    (unless (krma-select-boxes-descriptor-sets window)
+      (setf (krma-select-boxes-descriptor-sets window) (make-array frame-count :initial-element nil)))
 
-      (unless (krma-select-box-2d-memory-resources dpy)
-	(setf (krma-select-box-2d-memory-resources dpy) (make-array frame-count :initial-element nil)))
+    (unless (krma-select-box-2d-memory-blocks window)
+      (setf (krma-select-box-2d-memory-blocks window) (make-array frame-count :initial-element nil)))
 
-      (unless (krma-select-box-3d-memory-resources dpy)
-	(setf (krma-select-box-3d-memory-resources dpy) (make-array frame-count :initial-element nil)))
+    (unless (krma-select-box-3d-memory-blocks window)
+      (setf (krma-select-box-3d-memory-blocks window) (make-array frame-count :initial-element nil)))
 
-      (let ((aligned-size-2d (aligned-size new-2d-size))
-	    (aligned-size-3d (aligned-size new-3d-size))
-	    (old-descriptor-set (aref (krma-select-boxes-descriptor-sets dpy) current-frame))
-	    (old-2d-memory-resource (aref (krma-select-box-2d-memory-resources dpy) current-frame))
-	    (old-3d-memory-resource (aref (krma-select-box-3d-memory-resources dpy) current-frame))
-	    (new-2d-memory-resource)
-	    (new-3d-memory-resource)
-	    (memory-resource-changed-p nil))
+    (let ((aligned-size-2d (aligned-size new-2d-size))
+	  (aligned-size-3d (aligned-size new-3d-size))
+	  (old-descriptor-set (aref (krma-select-boxes-descriptor-sets window) current-frame))
+	  (old-2d-memory-block (aref (krma-select-box-2d-memory-blocks window) current-frame))
+	  (old-3d-memory-block (aref (krma-select-box-3d-memory-blocks window) current-frame))
+	  (new-2d-memory-block)
+	  (new-3d-memory-block)
+	  (memory-block-changed-p nil))
 
-	(if old-2d-memory-resource
+      (if old-2d-memory-block
 	      
-	    (if (<= aligned-size-2d (vk::memory-resource-size old-2d-memory-resource))
+	  (if (<= aligned-size-2d (memory-block-size old-2d-memory-block))
 		  
-		(setq new-2d-memory-resource old-2d-memory-resource) ;; keep resource the same
+	      (setq new-2d-memory-block old-2d-memory-block) ;; keep resource the same
 		  
-		(progn
-		  (vk::release-storage-memory dpy old-2d-memory-resource)
-		  (setq new-2d-memory-resource (vk::acquire-storage-memory-sized dpy aligned-size-2d :host-visible))
-		  (setq memory-resource-changed-p t)))
-	      
-	    (progn
-	      (setq new-2d-memory-resource (vk::acquire-storage-memory-sized dpy aligned-size-2d :host-visible))
-	      (setq memory-resource-changed-p t)))
-
-	(if old-3d-memory-resource
-	      
-	    (if (<= aligned-size-3d (vk::memory-resource-size old-3d-memory-resource))
-		  
-		(setq new-3d-memory-resource old-3d-memory-resource) ;; keep resource the same
-		  
-		(progn
-		  (vk::release-storage-memory dpy old-3d-memory-resource)
-		  (setq new-3d-memory-resource (vk::acquire-storage-memory-sized dpy aligned-size-3d :host-visible))
-		  (setq memory-resource-changed-p t)))
-	      
-	    (progn
-	      (setq new-3d-memory-resource (vk::acquire-storage-memory-sized dpy aligned-size-3d :host-visible))
-	      (setq memory-resource-changed-p t)))
-
-	(let ((buffer-2d (vk::memory-resource-buffer new-2d-memory-resource))
-	      (buffer-3d (vk::memory-resource-buffer new-3d-memory-resource)))
-	  
-	  (if memory-resource-changed-p
-		
 	      (progn
-		(clear-buffer buffer-2d 0 aligned-size-2d new-2d-memory-resource)
-		(clear-buffer buffer-3d 0 aligned-size-3d new-3d-memory-resource)
-		  
-		(when old-descriptor-set
-		  (vk::free-descriptor-sets (list old-descriptor-set) (default-descriptor-pool dpy)))
-		  
-		(setf (aref (krma-select-box-2d-memory-resources dpy) current-frame)
-		      new-2d-memory-resource)
-		(setf (aref (krma-select-box-3d-memory-resources dpy) current-frame)
-		      new-3d-memory-resource)
-		  
-		;; create a new descriptor set for new memory resource, offset and range have changed
-		(setf (aref (krma-select-boxes-descriptor-sets dpy) current-frame)
-		      (create-descriptor-set
-		       (default-logical-device dpy)
-		       (list (krma-select-boxes-descriptor-set-layout dpy))
-		       (default-descriptor-pool dpy)
-		       :descriptor-buffer-info (list (make-instance 'descriptor-storage-buffer-info
-								    :buffer buffer-2d
-								    :offset (vk::memory-resource-offset new-2d-memory-resource)
-								    :range new-2d-size)
-						     (make-instance 'descriptor-storage-buffer-info
-								    :buffer buffer-3d
-								    :offset (vk::memory-resource-offset new-3d-memory-resource)
-								    :range new-3d-size)))))
+		(release-memory old-2d-memory-block)
+		(setq new-2d-memory-block (acquire-memory-sized device aligned-size-2d VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT))
+		(setq memory-block-changed-p t)))
+	      
+	  (progn
+	    (setq new-2d-memory-block (acquire-memory-sized device aligned-size-2d VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT))
+	    (setq memory-block-changed-p t)))
 
-	      ;; otherwise return existing descriptor set
-	      ;; if the mouse doesn't move the descriptor set doesn't change
-	      (aref (krma-select-boxes-descriptor-sets dpy) current-frame)))))))
+      (if old-3d-memory-block
+	      
+	  (if (<= aligned-size-3d (memory-block-size old-3d-memory-block))
+		  
+	      (setq new-3d-memory-block old-3d-memory-block) ;; keep resource the same
+		  
+	      (progn
+		(release-memory old-3d-memory-block)
+		(setq new-3d-memory-block (acquire-memory-sized device aligned-size-3d VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT))
+		(setq memory-block-changed-p t)))
+	      
+	  (progn
+	    (setq new-3d-memory-block (acquire-memory-sized device aligned-size-3d VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT))
+	    (setq memory-block-changed-p t)))
+
+      (let ((buffer-2d (memory-block-buffer new-2d-memory-block))
+	    (buffer-3d (memory-block-buffer new-3d-memory-block)))
+	  
+	(if memory-block-changed-p
+		
+	    (progn
+	      (clear-buffer buffer-2d 0 aligned-size-2d new-2d-memory-block)
+	      (clear-buffer buffer-3d 0 aligned-size-3d new-3d-memory-block)
+		  
+	      (when old-descriptor-set
+		(vk::free-descriptor-sets (list old-descriptor-set) (default-descriptor-pool device)))
+		  
+	      (setf (aref (krma-select-box-2d-memory-blocks window) current-frame)
+		    new-2d-memory-block)
+	      (setf (aref (krma-select-box-3d-memory-blocks window) current-frame)
+		    new-3d-memory-block)
+		  
+	      ;; create a new descriptor set for new memory resource, offset and range have changed
+	      (setf (aref (krma-select-boxes-descriptor-sets window) current-frame)
+		    (create-descriptor-set
+		     device
+		     (list (krma-select-boxes-descriptor-set-layout display))
+		     (default-descriptor-pool device)
+		     :descriptor-buffer-info (list (make-instance 'descriptor-storage-buffer-info
+								  :buffer buffer-2d
+								  :offset (memory-block-offset new-2d-memory-block)
+								  :range new-2d-size)
+						   (make-instance 'descriptor-storage-buffer-info
+								  :buffer buffer-3d
+								  :offset (memory-block-offset new-3d-memory-block)
+								  :range new-3d-size)))))
+
+	    ;; otherwise return existing descriptor set
+	    ;; if the mouse doesn't move the descriptor set doesn't change
+	    (aref (krma-select-boxes-descriptor-sets window) current-frame))))))
+
+(defun read-select-boxes (window frame-to-read)
+  (let* ((cols 1 #+NOMORE(floor (- (krma-select-box-x1 window) (krma-select-box-x0 window))))
+	 (rows 1 #+NOMORE(floor (- (krma-select-box-y1 window) (krma-select-box-y0 window)))))
+    
+    (when (aref (krma-select-box-2d-memory-blocks window) frame-to-read)
+    
+      (let* ((size (* cols rows +select-box-2d-depth+))
+	     (size-in-bytes (* size (foreign-type-size :unsigned-int)))
+	     (aligned-size (aligned-size size-in-bytes)))
+
+	(read-buffer (memory-block-buffer
+		      (aref (krma-select-box-2d-memory-blocks window) frame-to-read))
+		     (array-displacement (krma-select-box-2d window)) size-in-bytes
+		     (aref (krma-select-box-2d-memory-blocks window) frame-to-read)
+		     aligned-size)
+      
+	(clear-buffer (memory-block-buffer
+		       (aref (krma-select-box-2d-memory-blocks window) frame-to-read))
+		      0 aligned-size
+		      (aref (krma-select-box-2d-memory-blocks window) frame-to-read))))
+
+    (when (aref (krma-select-box-3d-memory-blocks window) frame-to-read)
+
+      (let* ((size (* cols rows +select-box-3d-depth+))
+	     (size-in-bytes (* size (foreign-type-size :unsigned-int)))
+	     (aligned-size (aligned-size size-in-bytes)))
+	
+	(read-buffer (memory-block-buffer
+		      (aref (krma-select-box-3d-memory-blocks window) frame-to-read))
+		     (array-displacement (krma-select-box-3d window)) size-in-bytes
+		     (aref (krma-select-box-3d-memory-blocks window) frame-to-read)
+		     aligned-size)
+
+	(clear-buffer (memory-block-buffer
+		       (aref (krma-select-box-3d-memory-blocks window) frame-to-read))
+		      0 aligned-size
+		      (aref (krma-select-box-3d-memory-blocks window) frame-to-read))))))
 
 (defun erase-draw-list (draw-list)
   (declare (type draw-list-mixin draw-list))
   (setf (foreign-array-fill-pointer (draw-list-index-array draw-list)) 0)
   (setf (foreign-array-fill-pointer (draw-list-vertex-array draw-list)) 0)
-  (setf (fill-pointer (draw-list-cmd-vector draw-list)) 0))
+  (let ((cmd-vector (draw-list-cmd-vector draw-list)))
+    (when cmd-vector
+      (setf (fill-pointer cmd-vector) 0)
+      (when (draw-list-num-deleted draw-list)
+	(setf (car (draw-list-num-deleted draw-list)) 0))
+      )))
 
 (defun erase-immediate-mode-draw-data (dpy scene)
   (let* ((draw-data (im-draw-data scene)))
-    (let ((combinations-1 (3d-cmd-oriented-combinations (krma-pipeline-store dpy) draw-data))
-	  (combinations-2 (3d-draw-list-oriented-combinations (krma-pipeline-store dpy) draw-data))
-	  (combinations-3 (2d-cmd-oriented-combinations (krma-pipeline-store dpy) draw-data))
-	  (combinations-4 (2d-draw-list-oriented-combinations (krma-pipeline-store dpy) draw-data)))
+    (let ((combinations-1 (im-standard-3d-cmd-oriented-combinations (krma-pipeline-store dpy) draw-data dpy))
+	  (combinations-2 (3d-draw-list-oriented-combinations (krma-pipeline-store dpy) draw-data dpy))
+	  (combinations-3 (2d-cmd-oriented-combinations (krma-pipeline-store dpy) draw-data dpy))
+	  (combinations-4 (2d-draw-list-oriented-combinations (krma-pipeline-store dpy) draw-data dpy)))
 
       (loop for (x draw-list) on combinations-1 by #'cddr
 	    do (erase-draw-list draw-list))
@@ -202,6 +345,12 @@
       (values))))
 
 (defun call-immediate-mode-work-functions (dpy)
+  (let ((f (immediate-mode-work-function-6 dpy)))
+    (when f (funcall f)))
+  (let ((f (immediate-mode-work-function-5 dpy)))
+    (when f (funcall f)))
+  (let ((f (immediate-mode-work-function-4 dpy)))
+    (when f (funcall f)))
   (let ((f (immediate-mode-work-function-3 dpy)))
     (when f (funcall f)))
   (let ((f (immediate-mode-work-function-2 dpy)))
@@ -209,7 +358,7 @@
   (let ((f (immediate-mode-work-function-1 dpy)))
     (when f (funcall f))))
 
-(defun before-frame-begin (dpy scene current-draw-data-index once)
+(defun before-frame-begin (dpy scene current-draw-data-index)
   (let ((work-queue))
 
     (maybe-defer-debug (dpy)
@@ -224,11 +373,7 @@
 				  (lparallel.queue:pop-queue work-queue)))
 	    do (funcall work)))
 
-    (unless once
-      (maybe-defer-debug (dpy)
-	(call-immediate-mode-work-functions dpy)))
-
-    (sort-2d-draw-lists (aref (rm-draw-data scene) current-draw-data-index))    
+    (sort-2d-draw-lists (aref (rm-draw-data scene) current-draw-data-index))
     
     (values)))
 
@@ -240,32 +385,30 @@
       (maybe-defer-debug (dpy)
 	(multiple-value-bind (w h) (window-framebuffer-size window)
 	  (declare (ignorable h))
-	  (draw-text (format nil "fps: ~4,0f" (window-frame-rate window))
-		     (- w 100) 15 :color #x000000ff))))
+	  (draw-text (format nil "fps: ~6,2f" (window-frame-rate window))
+		     (- w 116) 15 :color #x000000ff))))
     
     ;; render here.
     
     (loop for viewport in (window-viewports window)
 	  do (let ((scene (viewport-scene viewport)))
+	       (if scene
+		   (maybe-defer-debug (dpy)
+		     (render-scene scene
+				   window
+				   viewport
+				   dpy command-buffer
+				   (aref (rm-draw-data scene) current-draw-data-index)
+				   (im-draw-data scene)
+				   (pending-release-queue dpy)))
+		   (maybe-defer-debug (dpy)
+		     (vkCmdNextSubpass (h command-buffer) VK_SUBPASS_CONTENTS_INLINE)))))
 
-	       #+NIL
-	       (maybe-defer-debug (dpy)
-		 (multiple-value-bind (width height) (window-framebuffer-size window)
-		   (update-2d-camera scene
-				     (mortho-vulkan 0 width height 0 0 1024))))
-	       #+NIL
-	       (maybe-defer-debug (dpy)
-		 (update-3d-camera scene))
-
-	       (maybe-defer-debug (dpy)
-		 (render-scene scene
-			       viewport
-			       dpy command-buffer
-			       (aref (rm-draw-data scene) current-draw-data-index)
-			       (im-draw-data scene)))))
- 
+     
     
     (values)))
+
+(defvar *frame-initialized* nil)
 
 (defun update-counts (current-frame-cons current-draw-data-cons frame-count)
   #+sbcl(sb-ext:atomic-update (car current-frame-cons)
@@ -276,177 +419,231 @@
   #-sbcl(setf (car current-draw-data-cons) (mod (1+ (car current-draw-data-cons)) 2))
   (values))
 
-(defun recreate-swapchain-when-necessary (window)
+(defun recreate-swapchain-when-necessary (window device)
   (when (recreate-swapchain? window)
+    #+LINUX(sleep 0.02);;https://github.com/KhronosGroup/Vulkan-Samples/issues/250
     (multiple-value-bind (width height) (window-framebuffer-size window)
-      (recreate-swapchain window (render-pass window) (swapchain window) width height)
-      #+NIL
-      (setf (clui::last-framebuffer-width window) width
-	    (clui::last-framebuffer-height window) height)
+      (recreate-swapchain window device (render-pass window) (swapchain window) width height)
       (setf (recreate-swapchain? window) nil)))
   (values))
 
+(defun maybe-destroy-old-swapchain (window)
+  (let ((old-swapchain (vk::swapchain-recreated? window)))
+    (when old-swapchain
+      (device-wait-idle (vk::device old-swapchain))
+      (destroy-swapchain old-swapchain)
+      (setf (vk::swapchain-recreated? window) nil)))
+  (values))
+
+(defvar *wait-time* 1)
+
+(defun verify-frame-resource-count (dpy frame-count)
+  (assert (plusp frame-count))
+  (do ((window (clui::display-window-list-head dpy)
+               (clui::window-next window)))
+      ((null window))
+    (when (vk::window-initialized? window)
+      (assert (= (length (frame-resources window))
+                 frame-count))))
+  (values))
+
 (defun frame-iteration (dpy frame-count show-frame-rate?)
-  
+
   (let* ((current-frame-cons (current-frame-cons dpy))
 	 (current-draw-data-cons (current-draw-data-cons dpy))
-	 (current-frame (car current-frame-cons))
+	 (current-frame (mod (car current-frame-cons) frame-count))
 	 (current-draw-data (car current-draw-data-cons))
-	 (image-indices (make-array 100 :adjustable t :fill-pointer 0 :initial-element nil)))
+	 (device (default-logical-device dpy)))
 
-    ;;(print (clui::window-keys (main-window (first (display-applications dpy)))))
+    (verify-frame-resource-count dpy frame-count)
+    (ensure-frame-release-queues dpy device frame-count)
+
+    (setf (car current-frame-cons) current-frame)
     
-    ;; maybe create new descriptor set if select box size has changed
+    (do ((window (clui::display-window-list-head dpy) (clui::window-next window)))
+	((null window))
+      
+      (maybe-defer-debug (dpy)
+	(allocate-selection-set-tables window frame-count current-frame)
+	(compute-select-boxes-descriptor-set window frame-count current-frame)))
+
+    (loop for app in (display-frame-managers dpy)
+	  do (loop for scene in (active-scenes app)
+		   do (before-frame-begin dpy scene current-draw-data)))
+    
     (maybe-defer-debug (dpy)
-      ;; probably going to need a select box per framebuffer
-      (compute-select-boxes-descriptor-set dpy (main-window (first (display-applications dpy)))
-					   frame-count (car current-frame-cons)))
+      (call-immediate-mode-work-functions dpy))
 
-    #-nvidia(maybe-defer-debug (dpy)
-	      (read-select-boxes dpy (car (current-frame-cons dpy))))
-    
-    #-nvidia(maybe-defer-debug (dpy)
-	      (monitor-select-boxes dpy))
+    ;; maybe create new descriptor set if select box size has changed
+    ;; probably going to need a select box per framebuffer
+    (do ((window (clui::display-window-list-head dpy) (clui::window-next window)))
+	((null window))
 
-    ;;(print (krma-select-box-2d dpy))
-    
-    ;; This loop takes all the scenes in all the applications
-    ;; and updates the portion of the scene's draw-lists
-    ;; which are not currently in use, that is,
-    ;; not being copied to gpu memory, or not being compacted.
-    ;; It is a candidate for parallelization.
-    
-    
-
-    ;; This loop is a candidate for parallelization
-    ;; It processes each scene on each application
-    ;; in the context of a window.
-    ;; Todo: if the scene does not appear in the window, by means of comparing clip coordinates,
-    ;; then it is not processed for that window
-    (let ((once nil))
-      (do ((window (clui::display-window-list-head dpy) (clui::window-next window)))
-	  ((null window))
+      (when (vk::window-initialized? window)
+	(maybe-defer-debug (dpy)
+	  (maybe-destroy-old-swapchain window))
       
-	(recreate-swapchain-when-necessary window)
+	(maybe-defer-debug (dpy)
+	  (recreate-swapchain-when-necessary window device)))
       
-	(with-slots (queue command-pool) window
+      (maybe-defer-debug (dpy)
+	(let ((frame-resources (frame-resources window)))
+	  (vk::wait-for-fence device frame-resources current-frame)))
 
-	  ;; todo: extract out wait-for-fences from frame-begin in cl-vulkan
-	  ;; and call it here instead of queuewaitidle.  it won't then be necessary in frame begin, but could just
-	  ;; leave it there since it is harmless, but needed when wait-for-fences is otherwise not called
-
-	  (unless once
-	    
-	    (let ((swapchain (swapchain window)))
-	      ;; make sure the previous frame is done being processed before altering it's draw lists
-	      (vk::wait-for-fence swapchain (mod (1- current-frame) (number-of-images swapchain))))
-		  
-	    (loop for app in (display-applications dpy)
-		  with once = nil
-		  do (loop for scene in (active-scenes app)
-			   do (before-frame-begin dpy scene current-draw-data once)
-			      (setq once t)))
-	  
-	    (maybe-defer-debug (dpy)
-	      (call-immediate-mode-work-functions dpy))
-	    (setq once t))
-	
-	  (let* ((swapchain (swapchain window))
-		 (frame-resource (elt (frame-resources swapchain) current-frame))
-		 (command-buffer (frame-command-buffer frame-resource)))
-	  
-	    (vector-push-extend
-	     (frame-begin swapchain (render-pass window)
-			  current-frame (clear-value window)
-			  command-pool)
-	     image-indices)
-
-	    #+nvidia(maybe-defer-debug (dpy)
-		      (read-select-boxes dpy (car (current-frame-cons dpy))))
-
-	    (during-frame dpy window command-buffer current-draw-data show-frame-rate?)))))
+      (when *frame-initialized*
+	(maybe-defer-debug (dpy)
+	  (read-select-boxes window current-frame))
+	(maybe-defer-debug (dpy)
+	  (read-selection-set window nil current-frame))))
     
-    ;; frame-present must occur in this thread, so no parallelization here
-    (do* ((window (clui::display-window-list-head dpy) (clui::window-next window))
-	  (i 0 (1+ i))
-	  (image-index (aref image-indices i)))
-	
-	 ((null window))
-
-      (with-slots (queue command-pool) window
-	
-	(let* ((swapchain (swapchain window))
-	       (current-frame-cons (current-frame-cons dpy))
-	       (current-frame (car current-frame-cons)))
-	  
-	  (frame-end swapchain queue current-frame)
-	  
-	  (frame-present swapchain queue current-frame image-index window))))
-
+    (retire-frame-release-queue dpy current-frame current-draw-data)
     
+    (do ((window (clui::display-window-list-head dpy) (clui::window-next window)))
+	((null window))
+      
+      (when (vk::window-initialized? window)
+	
+	(multiple-value-bind (w h) (window-framebuffer-size window)
 
-    #+nvidia(maybe-defer-debug (dpy)
-	      (monitor-select-boxes dpy))
+	  (if (or (= 0 w) (= 0 h))
+	      (sleep 0.016)
 
-    ;; first time use of compacting complete semaphore is :count 1
-    ;; this needs to be the only thread that modifies current-frame
-    (update-counts (current-frame-cons dpy) (current-draw-data-cons dpy) (number-of-images (swapchain (main-window (first (display-applications dpy))))))
+	      (let ((frame-resources (frame-resources window)))
+      
+		(with-slots (queue command-pool) window
+	
+		  (let* ((swapchain (swapchain window))
+			 (frame-resource (elt frame-resources current-frame))
+			 (command-buffer (frame-command-buffer frame-resource)))
+	  
+		    (let ((image-index
+			    (frame-begin swapchain frame-resource
+					 (render-pass window)
+					 (clear-value window)
+					 command-pool)))
+
+		      (during-frame dpy window command-buffer current-draw-data show-frame-rate?)
+		      
+			
+		      (frame-end device queue frame-resource)
+	      
+		      (frame-present swapchain frame-resource queue image-index window)
+		      (update-frame-rate window)))))))))
+    
+    (setq *frame-initialized* t)
+
     (bt:wait-on-semaphore (compacting-complete-semaphore dpy))
+
+    (accumulate-frame-release-queue dpy current-frame)
+    
     (bt:signal-semaphore (frame-iteration-complete-semaphore dpy))
 
-    (values)))
+    (update-counts current-frame-cons current-draw-data-cons frame-count)
+    )
+
+  (bt:wait-on-semaphore (compactor-ready-semaphore dpy))
+  (bt:signal-semaphore (frame-iteration-ready-semaphore dpy))
+  
+  (values))
 
 (defun compactor-thread-iteration (dpy active-scenes)
-  (bt:wait-on-semaphore (frame-iteration-complete-semaphore dpy))
-  (let* ((current-draw-data-cons (current-draw-data-cons dpy))
-	 (alt-index (mod (1+ (car current-draw-data-cons)) 2)))
+  (bt:signal-semaphore (compactor-ready-semaphore dpy))
+  (bt:wait-on-semaphore (frame-iteration-ready-semaphore dpy))
 
-    (loop for active-scene in active-scenes
-	  do (let ((rm-draw-data-pair (rm-draw-data active-scene)))
-	       (compact-draw-lists
-		dpy
-		;; the draw data that is not currently being modified
-		(aref rm-draw-data-pair alt-index))))
+  (when (car (compactor-exit-cons dpy))
+    (return-from compactor-thread-iteration nil))
+  
+  (let* ((current-draw-data-cons (current-draw-data-cons dpy))
+	 (alt-index (mod (1+ (car current-draw-data-cons)) 2))
+	 (releaseme-queue (aref (releaseme-queues dpy) alt-index)))
+
     
-    (bt:signal-semaphore (compacting-complete-semaphore dpy))))
+    (maybe-defer-debug (dpy)
+      (loop with work = nil
+	    while (setq work (and (lparallel.queue:peek-queue releaseme-queue)
+				  (lparallel.queue:pop-queue releaseme-queue)))
+	    do (funcall work)))
+
+    
+    (loop for active-scene in active-scenes
+	  do (let* ((rm-draw-data-pair (rm-draw-data active-scene))
+		    (draw-data (aref rm-draw-data-pair alt-index))
+		    (work-queue (draw-data-work-queue draw-data)))
+
+	       (maybe-defer-debug (dpy)
+		 (loop with work = nil
+		       while (setq work
+				   (and (lparallel.queue:peek-queue work-queue)
+					(lparallel.queue:pop-queue work-queue)))
+		       do (funcall work)))
+	       
+	       (compact-draw-lists dpy draw-data (pending-release-queue dpy))))
+
+    (bt:signal-semaphore (compacting-complete-semaphore dpy))
+    (bt:wait-on-semaphore (frame-iteration-complete-semaphore dpy))
+    ))
 
 (defun compactor-loop (dpy)
   ;; doesn't start until after first render loop iteration
-  (tagbody
-   again
-     (let ((active-scenes ()))
-       (loop for app in (display-applications dpy)
-	     do (setf active-scenes (nconc active-scenes (active-scenes app))))
-       (compactor-thread-iteration dpy active-scenes))
-     ;; todo: make close button on window setf application-exit? to t.
-     (when (clui::run-loop-exit? dpy)
-       (go exit))
-     (go again)
-   exit))
+  (loop until (car (compactor-exit-cons dpy))
+        do (let ((active-scenes nil))
+             (loop for app in (display-frame-managers dpy)
+                   do (setf active-scenes
+                            (append active-scenes
+                                    (active-scenes app))))
+             (compactor-thread-iteration dpy active-scenes)))
+  (values))
 
 (defun start-compactor-thread (dpy)
+  (setf (car (compactor-exit-cons dpy)) nil)
   (setf (compactor-thread dpy)
-	(bt:make-thread #'(lambda ()
-			    (compactor-loop dpy))
-			:name "draw-list-compactor-thread")))
+        (bt:make-thread
+         #'(lambda ()
+             (compactor-loop dpy))
+         :name "draw-list-compactor-thread")))
+
+(defun stop-compactor-thread (dpy)
+  (let ((thread (compactor-thread dpy)))
+    (when thread
+      #+sbcl
+      (sb-ext:atomic-update
+       (car (compactor-exit-cons dpy))
+       (constantly t))
+      #-sbcl
+      (setf (car (compactor-exit-cons dpy)) t)
+
+      ;; Wake the compactor regardless of which semaphore
+      ;; it is currently waiting on.
+      (bt:signal-semaphore
+       (frame-iteration-ready-semaphore dpy))
+      (bt:signal-semaphore
+       (frame-iteration-complete-semaphore dpy))
+
+      (bt:join-thread thread)
+      (setf (compactor-thread dpy) nil)))
+  (values))
 
 (defvar *threshold* 0.008)
 (defvar *test* 1290)
 
-#+(and cocoa noglfw)
-(defun krma-application-main (app &rest args &key (show-frame-rate? t) &allow-other-keys)
+#+cocoa
+(defun krma-main (frame-manager &rest args &key (show-frame-rate? t) &allow-other-keys)
   (declare (ignore args))
-  (let* ((main-window (main-window app))
+  (let* ((main-window (main-window frame-manager))
 	 (dpy (clui::window-display main-window)))
     
     (setf (window-show-frame-rate? main-window) show-frame-rate?)
 
-    ;; this is called in ApplicationDidFinishLaunching:
-    ;;(start-compactor-thread dpy)
-    ;; need to move that method from clui/ to krma/
+    ;; cocoa uses an ApplicationDidFinishLaunching callback
+    ;; we use this callback to start the compactor thread
+    ;; a clui::application-did-finish-launching method is defined in clui-support
+
+    ;; In clui, in the default resize-event handler, clui::initialize-window-devices is called.
+    ;; A method of clui::initialize-window-devices is defined
+    ;; in application-mixin.lisp of krma/ specializing on vulkan windows.
+    ;; For cocoa, no other calls to initialize-window-devices is required.
     
-    (unwind-protect (progn
-		      (ns::|run| dpy))
+    (unwind-protect (ns::|run| dpy)
       (shutdown-run-loop dpy))))
 
 
@@ -456,63 +653,142 @@
   (declare (ignore view rect))
   (with-slots ((dpy clui::display) queue command-pool) window
     (maybe-defer-debug (dpy)
-      (update-frame-rate window))
-    (maybe-defer-debug (dpy)
-      (frame-iteration dpy (number-of-images (swapchain window)) (window-show-frame-rate? window)))))
+      (frame-iteration dpy (length (frame-resources window)) (window-show-frame-rate? window)))))
+
+#+cocoa
+(defmethod clui::content-view-draw-rect (window view rect)
+  (values))
 
 #-cocoa
-(defun krma-application-main (app &rest args &key (show-frame-rate? t) &allow-other-keys)
+(defun krma-main (frame-manager &rest args &key (show-frame-rate? t) &allow-other-keys)
   (declare (ignorable args))
 
-  (let* ((main-window (main-window app))
+  (let* ((main-window (main-window frame-manager))
 	 (dpy (clui::window-display main-window)))
     
     (setf (window-show-frame-rate? main-window) show-frame-rate?)
 
     (unwind-protect
 	 (loop until (clui::run-loop-exit? dpy)
-		 initially (start-compactor-thread dpy)
+	       initially (start-compactor-thread dpy)
+			 (maybe-defer-debug (dpy)
+			   (poll-events dpy))
+			 
+			 (unless (render-surface main-window)
+			   ;; initial poll-events should trigger a resize event
+			   ;; which calls initialize-window-devices
+			   ;; which calls create-swapchain
+			   ;; but if for some reason that event does not get triggered
+			   ;; do the work here:
+			   (multiple-value-bind (w h) (window-framebuffer-size main-window)
+			     (clui::initialize-window-devices main-window
+							      :width w
+							      :height h)
+			     (setf (recreate-swapchain? main-window) nil)
+			     (setf (vk::window-initialized? main-window) t)))
+			 
 	       do (maybe-defer-debug (dpy)
 		    (poll-events dpy))
-
+		  
 		  (when (clui::run-loop-exit? dpy)
 		    (return))
-		  
+
 		  (maybe-defer-debug (dpy)
-		    (update-frame-rate main-window))
-		  
-		  (maybe-defer-debug (dpy)
-		    (frame-iteration dpy (number-of-images (swapchain main-window)) show-frame-rate?)))
+		    (frame-iteration dpy (length (frame-resources main-window)) show-frame-rate?)))
       
       (shutdown-run-loop dpy))))
-    
 
-(defgeneric main (application &rest args &key &allow-other-keys)
-  (:documentation "Define your own main function for your custom application if necessary."))
-
-
-(defmethod main ((app krma-application-mixin) &rest args &key &allow-other-keys)
-  (apply #'krma-application-main app args))
-
-#+NIL
-(defun run-1 (&rest args &key (class *default-application-class*) (throttle-frame-rate? t) &allow-other-keys)
-  "Function to call from main thread to create and run an application object."
-  ;; #+(and darwin sbcl)(sb-int:set-floating-point-modes :traps nil) ;; this happens in vk:create-instance now.
-  (let ((args (copy-list args)))
-    (remf args :class)
-    (remf args :throttle-frame-rate?)
-    (let ((app (apply #'make-instance class :throttle-frame-rate? throttle-frame-rate? args)))
-      (apply #'main app args)
-      (setq *app* nil)
-      t)))
-#+NIL
-(defun run (&rest args &key (class *default-application-class*) (show-frame-rate? krma::*debug*) &allow-other-keys)
-  "Function which can be called from any thread to create and run an application object."
-  (trivial-main-thread:call-in-main-thread
-   (lambda ()
-     (let ((args (copy-list args)))
-       (remf args :show-frame-rate?)
-       (apply #'run-1 :class class :show-frame-rate? show-frame-rate? args)))))
+(defmethod clui:main ((frame-manager krma-frame-manager-mixin) &rest args &key &allow-other-keys)
+  (apply #'krma-main frame-manager args))
 
 
+(defun transfer-release-queue (source destination)
+  (loop for work = (lparallel.queue:try-pop-queue source)
+        while work
+        do (lparallel.queue:push-queue work destination))
+  (values))
 
+
+(defun defer-release-memory-1 (state memory-block)
+  (when memory-block
+    (bt:with-lock-held ((reclamation-state-lock state))
+      (unless (reclamation-state-closed? state)
+        (lparallel.queue:push-queue
+         #'(lambda ()
+             (release-memory memory-block))
+         (reclamation-state-pending-release-queue state)))))
+  (values))
+
+
+(defun defer-release-memory (dpy memory-block)
+  (defer-release-memory-1
+   (display-reclamation-state dpy)
+   memory-block))
+
+(defun close-reclamation-state (state)
+  (bt:with-lock-held ((reclamation-state-lock state))
+    (setf (reclamation-state-closed? state) t))
+  (values))
+
+(defun ensure-frame-release-queues (dpy device frame-count)
+  (let ((queues (frame-release-queues dpy)))
+    (unless (and queues (= (length queues) frame-count))
+      (when queues
+        ;; Frame-resource count has changed. Complete outstanding
+        ;; GPU work before retiring the old release queues.
+        (device-wait-idle device)
+        (let ((destination
+                (aref (releaseme-queues dpy)
+                      (car (current-draw-data-cons dpy)))))
+          (loop for queue across queues
+                do (transfer-release-queue queue destination))))
+      (setf (frame-release-queues dpy)
+            (make-array
+             frame-count
+             :initial-contents
+             (loop repeat frame-count
+                   collect (lparallel.queue:make-queue))))))
+  (values))
+
+
+(defun retire-frame-release-queue
+    (dpy current-frame current-draw-data)
+  (transfer-release-queue
+   (aref (frame-release-queues dpy) current-frame)
+   (aref (releaseme-queues dpy) current-draw-data))
+  (values))
+
+
+(defun accumulate-frame-release-queue (dpy current-frame)
+  (transfer-release-queue
+   (pending-release-queue dpy)
+   (aref (frame-release-queues dpy) current-frame))
+  (values))
+
+(defun drain-release-queue (queue)
+  (loop for work = (lparallel.queue:try-pop-queue queue)
+        while work
+        do (funcall work))
+  (values))
+
+
+(defun drain-all-release-queues (dpy)
+  (drain-release-queue (pending-release-queue dpy))
+
+  (when (frame-release-queues dpy)
+    (loop for queue across (frame-release-queues dpy)
+          do (drain-release-queue queue)))
+
+  (loop for queue across (releaseme-queues dpy)
+        do (drain-release-queue queue))
+
+  (values))
+
+(defun register-deferred-memory-finalizer (object memory-cell state)
+  (sb-ext:finalize
+   object
+   #'(lambda ()
+       (let ((memory-block (car memory-cell)))
+         (setf (car memory-cell) nil)
+         (defer-release-memory-1 state memory-block))))
+  (values))

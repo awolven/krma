@@ -4,6 +4,10 @@
   (when krma::*debug*
     (declaim (optimize (safety 3) (debug 3)))))
 
+(defun new-cmd-vector ()
+  (make-array +draw-list-alloc-size+ :adjustable t :fill-pointer 0))
+	 
+
 (defclass draw-list-mixin ()
   ((index-array
     :accessor draw-list-index-array
@@ -13,22 +17,22 @@
     :reader draw-list-vertex-array
     :initarg :vertex-array)
    (cmd-vector
-    :initform (make-array +draw-list-alloc-size+ :adjustable t :fill-pointer 0)
-    :reader draw-list-cmd-vector
+    :initform nil ;;(new-cmd-vector)
+    :accessor draw-list-cmd-vector
     :initarg :cmd-vector)
+   (num-deleted
+    :initform nil
+    :accessor draw-list-num-deleted)
    (changed?
     :initform t
     :accessor draw-list-changed?)
-   (needs-compaction?
-    :initform nil
-    :accessor draw-list-needs-compaction?)
    (index-memory
     :accessor draw-list-index-memory
     :initform nil
     :initarg :index-memory)
    (index-size-aligned
     :accessor draw-list-index-size-aligned
-    :initform nil
+    :initform 0
     :initarg :index-size-aligned)
    (vertex-memory
     :accessor draw-list-vertex-memory
@@ -36,7 +40,7 @@
     :initarg :vertex-memory)
    (vertex-size-aligned
     :accessor draw-list-vertex-size-aligned
-    :initform nil
+    :initform 0
     :initarg :vertex-size-aligned)
    (texture
     :accessor draw-list-texture
@@ -56,7 +60,9 @@
     :initarg :point-size)
    (group :accessor draw-list-group
 	  :initform nil
-	  :initarg :group))
+	  :initarg :group)
+   (prev :accessor draw-list-prev
+	 :initform nil))
   (:documentation "The base class for draw lists in krma."))
 
 ;; we are using textured vertices for standard (non-textured) primitives
@@ -93,3 +99,13 @@
 (defclass 3d-vertex-with-normal-draw-list (3d-vertex-with-normal-draw-list-mixin)
   ()
   (:documentation "A concrete class based on 3d-vertex-with-normal-draw-list-mixin."))
+
+(defclass field-draw-list-mixin ()
+  ((field-data
+    :initarg :field-data
+    :accessor draw-list-field-data)))
+
+(defclass field-3d-vertex-draw-list
+    (field-draw-list-mixin
+     3d-vertex-draw-list)
+  ())

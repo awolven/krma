@@ -1,8 +1,24 @@
 #version 450
 #extension GL_ARB_separate_shader_objects : enable
+#extension GL_EXT_buffer_reference2 : require
+#extension GL_EXT_shader_explicit_arithmetic_types_int64 : require
+
+layout(buffer_reference, std430, buffer_reference_align = 32) buffer _bucket {
+  uint val[8]; // gpu minimum cache line size, slots 0 through 6 (if non-zero) are items in hash set, slot 7 (if non-zero) is link to next bucket
+}; // for hashset logic
+
+layout(buffer_reference, std430, buffer_reference_align = 4) buffer _table {
+  uint val;
+}; // for hashset logic
+
+layout(buffer_reference, std430, buffer_reference_align = 4) buffer _counter {
+  uint val;
+}; // for hashset logic
+
+#define max_depth 3 // for hashset logic
 
 #define SELECT_BOX_DEPTH_2D 1024
-#define SELECT_BOX_DEPTH_3D 1024
+#define SELECT_BOX_DEPTH_3D 4096
 #define MAX_LIGHTS 10
 
 struct light {
@@ -18,8 +34,10 @@ layout(set = 0, binding = 1) uniform uniformBuffer {
   light lights[MAX_LIGHTS];
   uint num_lights;
   uint scene_ambient;
-  uint padding1;
-  uint padding2;
+  float pointer_pos_x;
+  float pointer_pos_y;
+  uint64_t table;
+  uint table_capacity;
 } ub;
 
 layout(set = 1, binding = 0) buffer select_buffer_2d {
@@ -33,12 +51,13 @@ layout(set = 1, binding = 1) buffer select_buffer_3d {
 layout(set = 2 , binding = 0) uniform sampler2D texSampler;
 
 layout(push_constant) uniform pushConstant {
-  layout(offset = 80) vec4 selectBox;
-  layout(offset = 96) float pxRange;
-  layout(offset = 100) uint uint_material_ambient;
-  layout(offset = 104) uint uint_material_diffuse;
-  layout(offset = 108) uint uint_material_specular;
-  layout(offset = 112) float material_shininess;
+  layout(offset = 88) float pxRange;
+  layout(offset = 92) uint uint_material_ambient;
+  layout(offset = 96) uint uint_material_diffuse;
+  layout(offset = 100) uint uint_material_specular;
+  layout(offset = 104) float material_shininess;
+  layout(offset = 108) uint unused;
+  layout(offset = 112) vec4 selectBox;
 } pc;
 
 layout(location = 0) flat in uint inObjectId;
@@ -48,6 +67,7 @@ layout(location = 3) in vec4 world_position;
 layout(location = 4) in vec3 normal;
 layout(location = 5) in mat4 view_inv;
 //layout(location = 6) flat in uint is2d;
+layout(location = 9) in vec4 extents;
 
 layout(location = 0) out vec4 outColor;
 
@@ -63,7 +83,43 @@ uint uint_color(vec4 float_color) {
 	  (uint(float_color.y * 255) << 16) +
 	  (uint(float_color.z * 255) << 8) +
 	  (uint(float_color.w * 255)));
-}  
+}
+
+uint hash(uint x) {
+  x ^= x >> 16;
+  x *= 0x7feb352dU;
+  x ^= x >> 15;
+  x *= 0x846ca68bU;
+  x ^= x >> 16;
+  return x;
+} // for hashset logic
+
+bool sethash (uint value) {
+  if ( value == 0 ) return true;
+  
+  uint slot = hash(value) % (ub.table_capacity - 1);
+
+  uint count = 0;
+  
+  while ( count < 50 )
+    {
+      uint prev = atomicCompSwap(_table(ub.table + uint64_t(slot) * 4).val, 0, value);
+      if ( prev == 0 || prev == value ) {
+	return true;
+      }
+      count += 1;
+
+      slot = (slot + 1) % (ub.table_capacity - 1);
+    }
+  return false;
+}
+
+float LinearizeDepth(float depth) 
+{
+  float near = extents.z;
+  float far = extents.w;
+  return ((1.0/depth)-(1.0/near))/((1.0/far)-(1.0/near));
+}
 
 void main () {
   vec4 color = vec4(fragColor * texture(texSampler, fragTexCoord));
@@ -146,24 +202,34 @@ void main () {
 
   outColor = color * vec4(totalLighting, 1.0);
   
-
-  if (pc.selectBox.x <= gl_FragCoord.x &&
-      pc.selectBox.y <= gl_FragCoord.y &&
-      gl_FragCoord.x <= pc.selectBox.z &&
-      gl_FragCoord.y <= pc.selectBox.w) {
-
-    // this shader should never be assigned in a 2d pipeline
-    float near = 0.1;
-    float far = 3000.0;
-    float z = (2.0 * near) / (far + near - gl_FragCoord.z * (far - near));
+  if (min(pc.selectBox.x, pc.selectBox.z) <= gl_FragCoord.x &&
+      min(pc.selectBox.y, pc.selectBox.w) <= gl_FragCoord.y &&
+      gl_FragCoord.x <= max(pc.selectBox.x, pc.selectBox.z) &&
+      gl_FragCoord.y <= max(pc.selectBox.y, pc.selectBox.w)) {
     
-    uint zIndex = uint(z * SELECT_BOX_DEPTH_3D);
-    uint row_size = uint(pc.selectBox.z) - uint(pc.selectBox.x);
-    uint offset = uint(gl_FragCoord.y - pc.selectBox.y) * row_size
-      + uint(gl_FragCoord.x - pc.selectBox.x);
-    if (selected_objects_3d[offset][zIndex] == 0) {
-      selected_objects_3d[offset][zIndex] = inObjectId;
+    sethash(inObjectId);
+  }
+
+  if ((ub.pointer_pos_x - 0.5) <= gl_FragCoord.x &&
+      (ub.pointer_pos_y - 0.5) <= gl_FragCoord.y &&
+      gl_FragCoord.x < (ub.pointer_pos_x + 0.5) &&
+      gl_FragCoord.y < (ub.pointer_pos_y + 0.5)) {
+    
+    // this shader should never be assigned in a 2d pipeline
+    float near = extents.z;
+    float far = extents.w;
+    //float z = (2.0 * near) / (far + near - gl_FragCoord.z * (far - near));
+    float z = ((((near * far)/(far - (gl_FragCoord.z * (far - near)))) - near) / (far - near));
+    //uint zIndex = uint(z * (SELECT_BOX_DEPTH_3D-1));
+    uint row_size = 1;
+    float slotPos = pow(z, 0.25);
+    uint slot = min(uint(slotPos * float(SELECT_BOX_DEPTH_3D)), SELECT_BOX_DEPTH_3D - 1u);
+    uint offset = uint(gl_FragCoord.y - ub.pointer_pos_y) * row_size
+      + uint(gl_FragCoord.x - ub.pointer_pos_x);
+    if (selected_objects_3d[offset][slot] == 0) {
+      selected_objects_3d[offset][slot] = inObjectId;
     }
   }
 }
+
 
